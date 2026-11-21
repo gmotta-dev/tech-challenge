@@ -54,6 +54,9 @@ namespace Desafio.Api.Infraestrutura.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Cpf")
+                        .IsUnique();
+
                     b.HasIndex("PlanoId");
 
                     b.ToTable("Beneficiarios");
