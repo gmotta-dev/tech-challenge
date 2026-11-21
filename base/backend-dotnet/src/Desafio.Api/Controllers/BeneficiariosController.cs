@@ -36,6 +36,20 @@ public class BeneficiariosController(BeneficiarioServico servico, AppDbContext d
 
     }
 
+    [HttpPut("{id:guid}")]
+    [ProducesResponseType<BeneficiarioResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ErroResponse>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ErroResponse>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ErroResponse>(StatusCodes.Status409Conflict)]
+    [ProducesResponseType<ErroResponse>(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> Atualizar(Guid id, [FromBody] AtualizarBeneficiarioRequest request, CancellationToken cancellationToken)
+    {
+        var dados = new AtualizarBeneficiarioDados(request.NomeCompleto, request.DataNascimento, request.PlanoId, request.Status);
+        var beneficiario = await servico.AtualizarAsync(id, dados, cancellationToken);
+
+        return Ok(BeneficiarioResponse.De(beneficiario));
+    }
+
     [HttpGet]
     public async Task<IActionResult> Listar()
     {

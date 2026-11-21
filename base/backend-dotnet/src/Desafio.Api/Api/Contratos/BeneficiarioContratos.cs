@@ -7,7 +7,15 @@ public sealed record BeneficiarioRequest(
     string? NomeCompleto,
     string? Cpf,
     DateOnly? DataNascimento,
-    Guid? PlanoId);
+    Guid? PlanoId
+);
+
+public sealed record AtualizarBeneficiarioRequest(
+    string? NomeCompleto,
+    DateOnly? DataNascimento,
+    Guid? PlanoId,
+    StatusBeneficiario? Status
+);
 
 public sealed record BeneficiarioResponse(
     Guid Id,
@@ -16,7 +24,8 @@ public sealed record BeneficiarioResponse(
     DateOnly DataNascimento,
     StatusBeneficiario Status,
     Guid PlanoId,
-    DateTime DataCadastro)
+    DateTime DataCadastro
+)
 {
     public static BeneficiarioResponse De(Beneficiario beneficiario) =>
         new(
@@ -26,5 +35,6 @@ public sealed record BeneficiarioResponse(
             beneficiario.DataNascimento,
             beneficiario.Status,
             beneficiario.PlanoId,
-            beneficiario.DataCadastro);
+            beneficiario.DataCadastro
+        );
 }

@@ -149,6 +149,47 @@ public class BeneficiariosTests(ApiFixture fixture) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.UnprocessableEntity, resposta.StatusCode);
     }
 
+    [Fact]
+    public async Task Atualizar_enviando_cpf_deve_ignorar_o_cpf()
+    {
+        var beneficiario = (await fixture.SemearBeneficiariosAsync(1)).Single();
+
+        var resposta = await Client.PutAsync($"/beneficiarios/{beneficiario.Id}", Http.Json(new
+        {
+            NomeCompleto = "Joana Ribeiro Nunes",
+            Cpf = "71428793860",
+            DataNascimento = "1985-03-20",
+            PlanoId = Planos.Ouro,
+            Status = "ATIVO"
+        }));
+
+        Assert.Equal(HttpStatusCode.OK, resposta.StatusCode);
+
+        var corpo = await resposta.CorpoAsync();
+        Assert.Equal(beneficiario.Cpf, corpo.GetProperty("cpf").GetString());
+    }
+
+    [Fact]
+    public async Task Reativar_beneficiario_inativo_deve_devolver_200()
+    {
+        var beneficiario = (await fixture.SemearBeneficiariosAsync(
+            1, Planos.Bronze, "INATIVO", 500)).Single();
+
+        var resposta = await Client.PutAsync($"/beneficiarios/{beneficiario.Id}", Http.Json(new
+        {
+            NomeCompleto = "Nome Corrigido na Reativacao",
+            DataNascimento = "1990-05-12",
+            PlanoId = Planos.Bronze,
+            Status = "ATIVO"
+        }));
+
+        Assert.Equal(HttpStatusCode.OK, resposta.StatusCode);
+
+        var corpo = await resposta.CorpoAsync();
+        Assert.Equal("ATIVO", corpo.GetProperty("status").GetString());
+        Assert.Equal("Nome Corrigido na Reativacao", corpo.GetProperty("nome_completo").GetString());
+    }
+
     // ------------------------------------------------------------------ exclusão
 
     [Fact]
@@ -243,8 +284,10 @@ public class BeneficiariosTests(ApiFixture fixture) : IAsyncLifetime
         Assert.Equal(25, corpo.GetProperty("total").GetInt32());
     }
 
+    // Ajustado de 200 para 409 seguindo a SPEC (seção 2.3): beneficiário INATIVO é congelado
+    // e não permite alterar dados cadastrais sem reativação. Decisão registrada no README.
     [Fact]
-    public async Task Atualizar_dados_de_beneficiario_inativo_deve_devolver_200()
+    public async Task Atualizar_dados_de_beneficiario_inativo_deve_devolver_409()
     {
         var beneficiario = (await fixture.SemearBeneficiariosAsync(
             1, Planos.Bronze, "INATIVO", 500)).Single();
@@ -257,9 +300,6 @@ public class BeneficiariosTests(ApiFixture fixture) : IAsyncLifetime
             Status = "INATIVO"
         }));
 
-        Assert.Equal(HttpStatusCode.OK, resposta.StatusCode);
-
-        var corpo = await resposta.CorpoAsync();
-        Assert.Equal("Nome Corrigido do Inativo", corpo.GetProperty("nome_completo").GetString());
+        Assert.Equal(HttpStatusCode.Conflict, resposta.StatusCode);
     }
 }

@@ -27,6 +27,17 @@ public class BeneficiarioServico(AppDbContext db)
         return beneficiario;
     }
 
+    public async Task<Beneficiario> AtualizarAsync(Guid id, AtualizarBeneficiarioDados dados, CancellationToken cancellationToken)
+    {
+        var beneficiario = await ObterAsync(id, cancellationToken);
+
+        beneficiario.Atualizar(dados.NomeCompleto, dados.DataNascimento, dados.PlanoId, dados.Status);
+        await GarantirPlanoExistenteAsync(beneficiario.PlanoId, cancellationToken);
+        await SalvarAsync(cancellationToken);
+
+        return beneficiario;
+    }
+
     private async Task GarantirCpfUnicoAsync(string cpf, CancellationToken cancellationToken)
     {
         var conflito = await db.Beneficiarios
@@ -79,3 +90,9 @@ public sealed record BeneficiarioRequestDados(
     string? Cpf,
     DateOnly? DataNascimento,
     Guid? PlanoId);
+
+public sealed record AtualizarBeneficiarioDados(
+    string? NomeCompleto,
+    DateOnly? DataNascimento,
+    Guid? PlanoId,
+    StatusBeneficiario? Status);

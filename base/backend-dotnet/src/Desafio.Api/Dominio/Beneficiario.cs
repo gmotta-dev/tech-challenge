@@ -51,9 +51,37 @@ public partial class Beneficiario
 
     public DateTime DataCadastro { get; private set; }
 
-    // Os campos que o cliente pode editar. Usado na criação e, depois, no PUT.
-    public void DefinirDados(string? nomeCompleto, DateOnly? dataNascimento, Guid? planoId) =>
-        DefinirDados(nomeCompleto, dataNascimento, planoId, []);
+    public void Atualizar(
+        string? nomeCompleto,
+        DateOnly? dataNascimento,
+        Guid? planoId,
+        StatusBeneficiario? status)
+    {
+        var detalhes = new List<DetalheErro>();
+
+        if (status is null)
+        {
+            detalhes.Add(new DetalheErro("status", "obrigatorio"));
+        }
+
+        // Beneficiário INATIVO é congelado: alterar dados cadastrais sem reativar gera 409.
+        if (Status == StatusBeneficiario.INATIVO && status == StatusBeneficiario.INATIVO)
+        {
+            var nomeNormalizado = nomeCompleto?.Trim() ?? string.Empty;
+            var dadosAlterados =
+                nomeNormalizado != NomeCompleto ||
+                dataNascimento != DataNascimento ||
+                planoId != PlanoId;
+
+            if (dadosAlterados)
+            {
+                throw new ConflitoException("Beneficiário inativo não pode ter dados cadastrais alterados");
+            }
+        }
+
+        DefinirDados(nomeCompleto, dataNascimento, planoId, detalhes);
+        Status = status!.Value;
+    }
 
     // Recebe a lista de erros já encontrados (o CPF, na criação) para devolver todos juntos.
     private void DefinirDados(
