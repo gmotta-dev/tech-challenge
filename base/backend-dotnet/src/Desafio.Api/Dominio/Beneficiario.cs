@@ -51,6 +51,8 @@ public partial class Beneficiario
 
     public DateTime DataCadastro { get; private set; }
 
+    public DateTime? ExcluidoEm { get; private set; }
+
     public void Atualizar(
         string? nomeCompleto,
         DateOnly? dataNascimento,
@@ -82,6 +84,8 @@ public partial class Beneficiario
         DefinirDados(nomeCompleto, dataNascimento, planoId, detalhes);
         Status = status!.Value;
     }
+
+    public void Excluir() => ExcluidoEm = DateTime.UtcNow;
 
     // Recebe a lista de erros já encontrados (o CPF, na criação) para devolver todos juntos.
     private void DefinirDados(

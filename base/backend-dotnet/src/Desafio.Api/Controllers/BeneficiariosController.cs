@@ -50,6 +50,16 @@ public class BeneficiariosController(BeneficiarioServico servico, AppDbContext d
         return Ok(BeneficiarioResponse.De(beneficiario));
     }
 
+    [HttpDelete("{id:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ErroResponse>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Excluir(Guid id, CancellationToken cancellationToken)
+    {
+        await servico.ExcluirAsync(id, cancellationToken);
+
+        return NoContent();
+    }
+
     [HttpGet]
     public async Task<IActionResult> Listar()
     {

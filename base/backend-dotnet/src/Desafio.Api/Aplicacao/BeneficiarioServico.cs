@@ -38,6 +38,14 @@ public class BeneficiarioServico(AppDbContext db)
         return beneficiario;
     }
 
+    public async Task ExcluirAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var beneficiario = await ObterAsync(id, cancellationToken);
+
+        beneficiario.Excluir();
+        await SalvarAsync(cancellationToken);
+    }
+
     private async Task GarantirCpfUnicoAsync(string cpf, CancellationToken cancellationToken)
     {
         var conflito = await db.Beneficiarios
