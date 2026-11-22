@@ -3,13 +3,15 @@ import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { mensagemDeErro } from '../nucleo/api';
+import { Botao } from '../ui/button';
+import { TABELA_UI } from '../ui/tabela';
 import { Plano } from './plano';
 import { PlanoServico } from './plano-servico';
 
 @Component({
   selector: 'app-planos-lista',
-  templateUrl: './planos-lista.html',
-  styleUrl: './planos-lista.css'
+  imports: [Botao, TABELA_UI],
+  templateUrl: './planos-lista.html'
 })
 export class PlanosLista {
   private readonly servico = inject(PlanoServico);

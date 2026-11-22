@@ -1,12 +1,9 @@
 import { Component } from '@angular/core';
-
-import { BeneficiariosLista } from './beneficiarios/beneficiarios-lista';
-import { PlanosLista } from './planos/planos-lista';
+import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
 @Component({
   selector: 'app-root',
-  imports: [PlanosLista, BeneficiariosLista],
-  templateUrl: './app.html',
-  styleUrl: './app.css'
+  imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  templateUrl: './app.html'
 })
 export class App {}

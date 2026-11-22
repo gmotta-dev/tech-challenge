@@ -20,6 +20,9 @@ import {
 
 import { mensagemDeErro } from '../nucleo/api';
 import { Plano } from '../planos/plano';
+import { Botao } from '../ui/button';
+import { INPUT_UI } from '../ui/input';
+import { SELECT_UI } from '../ui/select';
 import { Beneficiario, StatusBeneficiario, cpfValido } from './beneficiario';
 import { BeneficiarioServico } from './beneficiario-servico';
 
@@ -53,6 +56,9 @@ function validarDataPassada(control: AbstractControl): ValidationErrors | null {
   if (valor.length === 0) {
     return { obrigatorio: true };
   }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(valor)) {
+    return { invalida: true };
+  }
 
   const hoje = new Date();
   const hojeIso = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}-${String(hoje.getDate()).padStart(2, '0')}`;
@@ -65,9 +71,8 @@ function validarDataPassada(control: AbstractControl): ValidationErrors | null {
 
 @Component({
   selector: 'app-beneficiario-form',
-  imports: [ReactiveFormsModule],
-  templateUrl: './beneficiario-form.html',
-  styleUrl: './beneficiario-form.css'
+  imports: [ReactiveFormsModule, Botao, INPUT_UI, SELECT_UI],
+  templateUrl: './beneficiario-form.html'
 })
 export class BeneficiarioForm {
   private readonly fb = inject(FormBuilder);
@@ -122,6 +127,36 @@ export class BeneficiarioForm {
   protected campoInvalido(nome: keyof typeof this.form.controls): boolean {
     const campo = this.form.controls[nome];
     return campo.invalid && (campo.dirty || campo.touched);
+  }
+
+  protected erroNome(): string | null {
+    if (!this.campoInvalido('nome_completo')) return null;
+    if (this.form.controls.nome_completo.errors?.['obrigatorio']) {
+      return 'Informe o nome completo.';
+    }
+    return 'O nome precisa ter entre 3 e 120 caracteres.';
+  }
+
+  protected erroCpf(): string | null {
+    if (this.editando() || !this.campoInvalido('cpf')) return null;
+    if (this.form.controls.cpf.errors?.['obrigatorio']) return 'Informe o CPF.';
+    if (this.form.controls.cpf.errors?.['formato']) return 'Informe os 11 dígitos do CPF.';
+    return 'CPF inválido (verifique os dígitos).';
+  }
+
+  protected erroDataNascimento(): string | null {
+    if (!this.campoInvalido('data_nascimento')) return null;
+    if (this.form.controls.data_nascimento.errors?.['obrigatorio']) {
+      return 'Informe a data de nascimento.';
+    }
+    if (this.form.controls.data_nascimento.errors?.['invalida']) {
+      return 'Informe uma data válida no formato DD/MM/AAAA.';
+    }
+    return 'A data de nascimento precisa ser anterior a hoje.';
+  }
+
+  protected erroPlano(): string | null {
+    return this.campoInvalido('plano_id') ? 'Selecione um plano.' : null;
   }
 
   protected salvar(): void {

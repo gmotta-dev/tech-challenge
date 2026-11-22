@@ -6,6 +6,11 @@ import { Subscription } from 'rxjs';
 import { mensagemDeErro } from '../nucleo/api';
 import { Plano } from '../planos/plano';
 import { PlanoServico } from '../planos/plano-servico';
+import { Botao } from '../ui/button';
+import { INPUT_UI } from '../ui/input';
+import { MENU_UI } from '../ui/menu';
+import { SELECT_UI } from '../ui/select';
+import { TABELA_UI } from '../ui/tabela';
 import {
   Beneficiario,
   StatusBeneficiario,
@@ -17,9 +22,8 @@ import { BeneficiarioServico } from './beneficiario-servico';
 
 @Component({
   selector: 'app-beneficiarios-lista',
-  imports: [BeneficiarioForm],
-  templateUrl: './beneficiarios-lista.html',
-  styleUrl: './beneficiarios-lista.css'
+  imports: [BeneficiarioForm, Botao, INPUT_UI, MENU_UI, SELECT_UI, TABELA_UI],
+  templateUrl: './beneficiarios-lista.html'
 })
 export class BeneficiariosLista {
   private readonly servico = inject(BeneficiarioServico);
@@ -42,7 +46,6 @@ export class BeneficiariosLista {
 
   protected readonly formularioAberto = signal(false);
   protected readonly editando = signal<Beneficiario | null>(null);
-  protected readonly confirmandoExclusaoId = signal<string | null>(null);
   protected readonly excluindoId = signal<string | null>(null);
 
   protected readonly mapaDePlanos = computed(
@@ -173,16 +176,6 @@ export class BeneficiariosLista {
     this.carregar();
   }
 
-  protected pedirConfirmacaoExclusao(id: string): void {
-    this.erro.set(null);
-    this.sucesso.set(null);
-    this.confirmandoExclusaoId.set(id);
-  }
-
-  protected cancelarExclusao(): void {
-    this.confirmandoExclusaoId.set(null);
-  }
-
   protected confirmarExclusao(beneficiario: Beneficiario): void {
     this.excluindoId.set(beneficiario.id);
     this.erro.set(null);
@@ -194,7 +187,6 @@ export class BeneficiariosLista {
       .subscribe({
         next: () => {
           this.excluindoId.set(null);
-          this.confirmandoExclusaoId.set(null);
           this.sucesso.set(`Beneficiário "${beneficiario.nome_completo}" excluído.`);
 
           if (this.beneficiarios().length === 1 && this.pagina() > 1) {
@@ -205,7 +197,6 @@ export class BeneficiariosLista {
         },
         error: (resposta: HttpErrorResponse) => {
           this.excluindoId.set(null);
-          this.confirmandoExclusaoId.set(null);
           this.erro.set(mensagemDeErro(resposta));
         }
       });

@@ -1,13 +1,42 @@
-<header class="topo">
-  <div class="topo-conteudo">
-    <div>
-      <h1>Cadastro de Beneficiários</h1>
-      <p class="topo-subtitulo">Gestão de planos de saúde e beneficiários</p>
-    </div>
+<header class="sticky top-0 z-30 border-b border-slate-200/80 bg-white/85 backdrop-blur-md">
+  <div class="mx-auto flex h-16 max-w-5xl items-center justify-between gap-4 px-4 sm:px-6">
+    <a routerLink="/" class="flex items-center gap-2.5 no-underline">
+      <span
+        class="flex size-8 items-center justify-center rounded-lg bg-slate-900 text-xs font-bold tracking-tight text-white shadow-xs"
+        aria-hidden="true"
+      >
+        4T
+      </span>
+      <div class="leading-tight">
+        <span class="block text-sm font-semibold tracking-tight text-slate-900">
+          Saúde · Beneficiários
+        </span>
+        <span class="hidden text-xs text-slate-500 sm:block">
+          Gestão de planos e cadastros
+        </span>
+      </div>
+    </a>
+
+    <nav aria-label="Navegação principal" class="flex items-center gap-1 rounded-lg bg-slate-100 p-1">
+      <a
+        routerLink="/"
+        routerLinkActive="bg-white text-slate-900 shadow-xs"
+        [routerLinkActiveOptions]="{ exact: true }"
+        class="rounded-md px-3 py-1.5 text-sm font-medium text-slate-600 no-underline transition-colors hover:text-slate-900"
+      >
+        Beneficiários
+      </a>
+      <a
+        routerLink="/planos"
+        routerLinkActive="bg-white text-slate-900 shadow-xs"
+        class="rounded-md px-3 py-1.5 text-sm font-medium text-slate-600 no-underline transition-colors hover:text-slate-900"
+      >
+        Planos
+      </a>
+    </nav>
   </div>
 </header>
 
-<main>
-  <app-beneficiarios-lista />
-  <app-planos-lista />
+<main class="mx-auto max-w-5xl px-4 py-6 sm:px-6">
+  <router-outlet />
 </main>

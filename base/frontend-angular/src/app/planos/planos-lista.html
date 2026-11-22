@@ -1,31 +1,46 @@
-<section class="cartao">
-  <header class="cabecalho">
-    <h2>Planos</h2>
-    <button type="button" (click)="carregar()" [disabled]="carregando()">Recarregar</button>
+<section class="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
+  <header class="mb-5 flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <h2 class="m-0 text-lg font-semibold text-slate-900">Planos</h2>
+      <p class="mt-0.5 text-sm text-slate-500">
+        Planos de saúde ativos disponíveis para vínculo de beneficiários.
+      </p>
+    </div>
+
+    <button
+      type="button"
+      appBotao
+      variante="secundario"
+      (click)="carregar()"
+      [disabled]="carregando()"
+    >
+      Recarregar
+    </button>
   </header>
 
-  @if (carregando()) {
-    <p class="aviso">Carregando planos...</p>
-  } @else if (erro()) {
-    <p class="aviso erro">{{ erro() }}</p>
-  } @else if (planos().length === 0) {
-    <p class="aviso">Nenhum plano cadastrado.</p>
-  } @else {
-    <table>
-      <thead>
-        <tr>
-          <th>Nome</th>
-          <th>Código ANS</th>
+  <app-tabela [pendente]="carregando() && planos().length > 0">
+    <thead appTabelaCabecalho>
+      <tr>
+        <th appTabelaCabecalhoCelula>Nome</th>
+        <th appTabelaCabecalhoCelula>Código ANS</th>
+      </tr>
+    </thead>
+
+    <tbody
+      appTabelaCorpo
+      [colunas]="2"
+      [carregando]="carregando() && planos().length === 0"
+      [erro]="erro()"
+      [vazio]="planos().length === 0"
+      mensagemCarregando="Carregando planos..."
+      mensagemVazio="Nenhum plano cadastrado."
+    >
+      @for (plano of planos(); track plano.id) {
+        <tr appTabelaLinha>
+          <td appTabelaCelula variante="destaque">{{ plano.nome }}</td>
+          <td appTabelaCelula variante="mono">{{ plano.codigo_registro_ans }}</td>
         </tr>
-      </thead>
-      <tbody>
-        @for (plano of planos(); track plano.id) {
-          <tr>
-            <td>{{ plano.nome }}</td>
-            <td>{{ plano.codigo_registro_ans }}</td>
-          </tr>
-        }
-      </tbody>
-    </table>
-  }
+      }
+    </tbody>
+  </app-tabela>
 </section>
