@@ -45,6 +45,17 @@ public class BeneficiariosTests(ApiFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Criar_com_mesmo_cpf_simultaneamente_deve_criar_apenas_um()
+    {
+        var respostas = await Task.WhenAll(
+            Client.PostAsync("/beneficiarios", Http.Json(CorpoDeCriacao("71428793860"))),
+            Client.PostAsync("/beneficiarios", Http.Json(CorpoDeCriacao("71428793860"))));
+
+        var status = respostas.Select(r => r.StatusCode).OrderBy(s => s).ToArray();
+        Assert.Equal([HttpStatusCode.Created, HttpStatusCode.Conflict], status);
+    }
+
+    [Fact]
     public async Task Criar_com_plano_inexistente_deve_devolver_422()
     {
         var resposta = await Client.PostAsync(
@@ -236,6 +247,15 @@ public class BeneficiariosTests(ApiFixture fixture) : IAsyncLifetime
 
         var novaExclusao = await Client.DeleteAsync($"/beneficiarios/{beneficiario.Id}");
         Assert.Equal(HttpStatusCode.NotFound, novaExclusao.StatusCode);
+
+        var atualizacao = await Client.PutAsync($"/beneficiarios/{beneficiario.Id}", Http.Json(new
+        {
+            NomeCompleto = "Tentativa Apos Exclusao",
+            DataNascimento = "1990-05-12",
+            PlanoId = Planos.Bronze,
+            Status = "ATIVO"
+        }));
+        Assert.Equal(HttpStatusCode.NotFound, atualizacao.StatusCode);
     }
 
     [Fact]
