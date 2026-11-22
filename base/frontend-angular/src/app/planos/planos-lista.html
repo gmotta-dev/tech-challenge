@@ -1,8 +1,17 @@
-<section class="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
-  <header class="mb-5 flex flex-wrap items-center justify-between gap-4">
+<section class="flex flex-col gap-5">
+  <header class="flex flex-wrap items-center justify-between gap-4">
     <div>
-      <h2 class="m-0 text-lg font-semibold text-slate-900">Planos</h2>
-      <p class="mt-0.5 text-sm text-slate-500">
+      <div class="flex items-center gap-2.5">
+        <h1 class="m-0 text-2xl font-semibold tracking-tight text-slate-900">Planos</h1>
+        @if (jaCarregou()) {
+          <span
+            class="inline-flex items-center rounded-full bg-slate-200/70 px-2.5 py-0.5 text-xs font-medium text-slate-700 tabular-nums"
+          >
+            {{ planos().length }}
+          </span>
+        }
+      </div>
+      <p class="mt-1 text-sm text-slate-500">
         Planos de saúde ativos disponíveis para vínculo de beneficiários.
       </p>
     </div>
@@ -11,27 +20,44 @@
       type="button"
       appBotao
       variante="secundario"
-      (click)="carregar()"
+      tamanho="icone"
+      title="Recarregar planos"
+      aria-label="Recarregar planos"
+      (click)="recarregar()"
       [disabled]="carregando()"
     >
-      Recarregar
+      <app-icone
+        nome="refresh"
+        [tamanho]="15"
+        [classe]="carregando() || girandoRefresh() ? 'animate-spin' : ''"
+      />
     </button>
   </header>
 
-  <app-tabela [pendente]="carregando() && planos().length > 0">
+  <app-tabela [pendente]="carregando() && jaCarregou()">
     <thead appTabelaCabecalho>
       <tr>
-        <th appTabelaCabecalhoCelula>Nome</th>
-        <th appTabelaCabecalhoCelula>Código ANS</th>
+        <th appTabelaCabecalhoCelula>
+          <span class="inline-flex items-center gap-1.5">
+            <app-icone nome="shield" [tamanho]="14" classe="text-slate-400" />
+            Nome do plano
+          </span>
+        </th>
+        <th appTabelaCabecalhoCelula>
+          <span class="inline-flex items-center gap-1.5">
+            <app-icone nome="hash" [tamanho]="14" classe="text-slate-400" />
+            Código ANS
+          </span>
+        </th>
       </tr>
     </thead>
 
     <tbody
       appTabelaCorpo
       [colunas]="2"
-      [carregando]="carregando() && planos().length === 0"
+      [carregando]="carregando() && !jaCarregou()"
       [erro]="erro()"
-      [vazio]="planos().length === 0"
+      [vazio]="jaCarregou() && planos().length === 0"
       mensagemCarregando="Carregando planos..."
       mensagemVazio="Nenhum plano cadastrado."
     >

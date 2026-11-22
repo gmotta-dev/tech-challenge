@@ -21,8 +21,10 @@ import {
 import { mensagemDeErro } from '../nucleo/api';
 import { Plano } from '../planos/plano';
 import { Botao } from '../ui/button';
+import { Icone } from '../ui/icon';
 import { INPUT_UI } from '../ui/input';
 import { SELECT_UI } from '../ui/select';
+import { ToastServico } from '../ui/toast';
 import { Beneficiario, StatusBeneficiario, cpfValido } from './beneficiario';
 import { BeneficiarioServico } from './beneficiario-servico';
 
@@ -71,12 +73,13 @@ function validarDataPassada(control: AbstractControl): ValidationErrors | null {
 
 @Component({
   selector: 'app-beneficiario-form',
-  imports: [ReactiveFormsModule, Botao, INPUT_UI, SELECT_UI],
+  imports: [ReactiveFormsModule, Botao, Icone, INPUT_UI, SELECT_UI],
   templateUrl: './beneficiario-form.html'
 })
 export class BeneficiarioForm {
   private readonly fb = inject(FormBuilder);
   private readonly servico = inject(BeneficiarioServico);
+  private readonly toast = inject(ToastServico);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly beneficiario = input<Beneficiario | null>(null);
@@ -192,7 +195,9 @@ export class BeneficiarioForm {
       },
       error: (resposta: HttpErrorResponse) => {
         this.salvando.set(false);
-        this.erroApi.set(mensagemDeErro(resposta));
+        const msg = mensagemDeErro(resposta);
+        this.erroApi.set(msg);
+        this.toast.erro('Não foi possível salvar', msg);
       }
     });
   }

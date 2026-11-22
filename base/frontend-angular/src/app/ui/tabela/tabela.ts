@@ -4,15 +4,21 @@ import { Component, Directive, ViewEncapsulation, input } from '@angular/core';
   selector: 'app-tabela',
   encapsulation: ViewEncapsulation.None,
   template: `
-    <div class="app-tabela-container" [attr.aria-busy]="pendente() || null">
+    <div
+      class="app-tabela-container"
+      [class.app-tabela-limpa]="variante() === 'limpa'"
+      [attr.aria-busy]="pendente() || null"
+    >
       <div class="app-tabela-scroll">
         <table class="app-tabela">
           <ng-content />
         </table>
       </div>
-      @if (pendente()) {
-        <div class="app-tabela-pendente" aria-hidden="true"></div>
-      }
+      <div
+        class="app-tabela-pendente"
+        [class.ativo]="pendente()"
+        aria-hidden="true"
+      ></div>
     </div>
   `,
   styles: `
@@ -23,9 +29,14 @@ import { Component, Directive, ViewEncapsulation, input } from '@angular/core';
     app-tabela .app-tabela-container {
       position: relative;
       border: 1px solid #e2e8f0;
-      border-radius: 10px;
+      border-radius: 12px;
       background: #fff;
       overflow: hidden;
+    }
+
+    app-tabela .app-tabela-container.app-tabela-limpa {
+      border: none;
+      border-radius: 0;
     }
 
     app-tabela .app-tabela-scroll {
@@ -37,11 +48,20 @@ import { Component, Directive, ViewEncapsulation, input } from '@angular/core';
       border-collapse: collapse;
     }
 
+    /* Overlay suave com delay curto: requisições instantâneas em localhost não piscam,
+       mas carregamentos perceptíveis escurecem sutilmente a tabela mantendo as linhas legíveis. */
     app-tabela .app-tabela-pendente {
       position: absolute;
       inset: 0;
-      background: rgba(255, 255, 255, 0.55);
+      background: rgba(15, 23, 42, 0.04);
+      opacity: 0;
       pointer-events: none;
+      transition: opacity 180ms ease;
+    }
+
+    app-tabela .app-tabela-pendente.ativo {
+      opacity: 1;
+      transition-delay: 110ms;
     }
 
     app-tabela thead[appTabelaCabecalho] {
@@ -50,12 +70,10 @@ import { Component, Directive, ViewEncapsulation, input } from '@angular/core';
 
     app-tabela th[appTabelaCabecalhoCelula] {
       text-align: left;
-      padding: 0.72rem 0.75rem;
+      padding: 0.72rem 1rem;
       border-bottom: 1px solid #e2e8f0;
-      font-size: 0.75rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
+      font-size: 0.78rem;
+      font-weight: 500;
       color: #64748b;
       white-space: nowrap;
     }
@@ -65,8 +83,8 @@ import { Component, Directive, ViewEncapsulation, input } from '@angular/core';
     }
 
     app-tabela tr[appTabelaLinha] {
-      border-bottom: 1px solid #e2e8f0;
-      transition: background 0.12s;
+      border-bottom: 1px solid #f1f5f9;
+      transition: background 120ms ease;
     }
 
     app-tabela tbody tr[appTabelaLinha]:last-child {
@@ -81,11 +99,16 @@ import { Component, Directive, ViewEncapsulation, input } from '@angular/core';
       background: #eff6ff;
     }
 
+    app-tabela tr[appTabelaLinha].clicavel {
+      cursor: pointer;
+    }
+
     app-tabela td[appTabelaCelula] {
       text-align: left;
-      padding: 0.72rem 0.75rem;
+      padding: 0.8rem 1rem;
       vertical-align: middle;
-      color: #1e293b;
+      font-size: 0.875rem;
+      color: #334155;
     }
 
     app-tabela td[appTabelaCelula].variante-destaque {
@@ -96,7 +119,7 @@ import { Component, Directive, ViewEncapsulation, input } from '@angular/core';
     app-tabela td[appTabelaCelula].variante-mono {
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
-      color: #334155;
+      color: #475569;
     }
 
     app-tabela td[appTabelaCelula].variante-acoes {
@@ -105,14 +128,15 @@ import { Component, Directive, ViewEncapsulation, input } from '@angular/core';
     }
 
     app-tabela .tabela-estado-celula {
-      padding: 2.25rem 1rem;
+      padding: 3rem 1.25rem;
       text-align: center;
       color: #64748b;
-      background: #f8fafc;
+      background: #fff;
     }
 
     app-tabela .tabela-estado-celula p {
-      margin: 0 0 0.75rem;
+      margin: 0 0 0.85rem;
+      font-size: 0.9rem;
     }
 
     app-tabela .tabela-estado-celula p:last-child {
@@ -127,6 +151,7 @@ import { Component, Directive, ViewEncapsulation, input } from '@angular/core';
 })
 export class Tabela {
   readonly pendente = input(false);
+  readonly variante = input<'cartao' | 'limpa'>('cartao');
 }
 
 @Directive({
@@ -174,11 +199,13 @@ export class TabelaCorpo {
 @Directive({
   selector: 'tr[appTabelaLinha]',
   host: {
-    '[class.ativa]': 'ativa()'
+    '[class.ativa]': 'ativa()',
+    '[class.clicavel]': 'clicavel()'
   }
 })
 export class TabelaLinha {
   readonly ativa = input(false);
+  readonly clicavel = input(false);
 }
 
 @Directive({

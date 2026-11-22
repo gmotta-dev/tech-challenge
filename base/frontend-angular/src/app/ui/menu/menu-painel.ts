@@ -20,15 +20,12 @@ interface PosicaoPainel {
 @Component({
   selector: 'app-menu-painel',
   host: {
+    '(document:pointerdown)': 'aoClicarFora($event)',
     '(document:keydown.escape)': 'aoPressionarEsc()',
     '(window:resize)': 'aoRedimensionar()',
     '(window:scroll)': 'aoRolar($event)'
   },
   template: `
-    @if (menu.aberto()) {
-      <div class="menu-backdrop" (click)="fechar($event)" aria-hidden="true"></div>
-    }
-
     <div
       #painelEl
       class="menu-painel"
@@ -64,21 +61,16 @@ interface PosicaoPainel {
     </div>
   `,
   styles: `
-    .menu-backdrop {
-      position: fixed;
-      inset: 0;
-      z-index: 90;
-      background: transparent;
-    }
-
     .menu-painel {
       position: fixed;
       z-index: 100;
       max-width: min(360px, calc(100vw - 16px));
       background: #fff;
-      border: 1px solid #cbd5e1;
+      border: 1px solid #e2e8f0;
       border-radius: 10px;
-      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+      box-shadow:
+        0 10px 30px -5px rgba(15, 23, 42, 0.12),
+        0 4px 10px -2px rgba(15, 23, 42, 0.06);
       overflow: hidden;
     }
 
@@ -87,27 +79,26 @@ interface PosicaoPainel {
     }
 
     .menu-rotulo {
-      padding: 0.45rem 0.75rem 0.25rem;
-      font-size: 0.72rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
+      padding: 0.5rem 0.75rem 0.4rem;
+      font-size: 0.75rem;
+      font-weight: 500;
       color: #64748b;
+      border-bottom: 1px solid #f1f5f9;
     }
 
     .menu-busca-box {
       padding: 0.45rem;
-      border-bottom: 1px solid #e2e8f0;
+      border-bottom: 1px solid #f1f5f9;
       background: #f8fafc;
     }
 
     .menu-busca {
       width: 100%;
       border: 1px solid #cbd5e1;
-      border-radius: 6px;
+      border-radius: 7px;
       padding: 0.38rem 0.6rem;
       font: inherit;
-      font-size: 0.85rem;
+      font-size: 0.84rem;
       color: #0f172a;
       background: #fff;
     }
@@ -141,7 +132,7 @@ export class MenuPainel {
     top: 0,
     left: 0,
     right: null,
-    minWidth: 180
+    minWidth: 184
   });
 
   constructor() {
@@ -160,8 +151,16 @@ export class MenuPainel {
     this.menu.filtro.set((event.target as HTMLInputElement).value);
   }
 
-  protected fechar(event: MouseEvent): void {
-    event.stopPropagation();
+  protected aoClicarFora(event: PointerEvent): void {
+    if (!this.menu.aberto()) return;
+    const alvo = event.target as Node | null;
+    const painel = this.painelEl()?.nativeElement;
+    const trigger = this.menu.triggerEl();
+
+    if (alvo && (painel?.contains(alvo) || trigger?.contains(alvo))) {
+      return;
+    }
+
     this.menu.fechar();
   }
 
@@ -192,11 +191,11 @@ export class MenuPainel {
     if (!trigger) return;
 
     const rect = trigger.getBoundingClientRect();
-    const alturaEstimada = 240;
+    const alturaEstimada = 220;
     const espacoAbaixo = window.innerHeight - rect.bottom;
     const abrirAcima = espacoAbaixo < alturaEstimada && rect.top > alturaEstimada;
 
-    const minWidth = this.menu.larguraIgualTrigger() ? Math.max(rect.width, 160) : 180;
+    const minWidth = this.menu.larguraIgualTrigger() ? Math.max(rect.width, 160) : 184;
     const top = abrirAcima ? Math.max(8, rect.top - alturaEstimada) : rect.bottom + 6;
 
     if (this.menu.alinhamento() === 'direita') {

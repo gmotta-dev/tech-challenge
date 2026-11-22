@@ -4,13 +4,14 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { mensagemDeErro } from '../nucleo/api';
 import { Botao } from '../ui/button';
+import { Icone } from '../ui/icon';
 import { TABELA_UI } from '../ui/tabela';
 import { Plano } from './plano';
 import { PlanoServico } from './plano-servico';
 
 @Component({
   selector: 'app-planos-lista',
-  imports: [Botao, TABELA_UI],
+  imports: [Botao, Icone, TABELA_UI],
   templateUrl: './planos-lista.html'
 })
 export class PlanosLista {
@@ -19,9 +20,17 @@ export class PlanosLista {
 
   protected readonly planos = signal<Plano[]>([]);
   protected readonly carregando = signal(true);
+  protected readonly jaCarregou = signal(false);
+  protected readonly girandoRefresh = signal(false);
   protected readonly erro = signal<string | null>(null);
 
   constructor() {
+    this.carregar();
+  }
+
+  protected recarregar(): void {
+    this.girandoRefresh.set(true);
+    setTimeout(() => this.girandoRefresh.set(false), 450);
     this.carregar();
   }
 
@@ -37,10 +46,12 @@ export class PlanosLista {
       .subscribe({
         next: (planos) => {
           this.planos.set(planos);
+          this.jaCarregou.set(true);
           this.carregando.set(false);
         },
         error: (resposta: HttpErrorResponse) => {
           this.erro.set(mensagemDeErro(resposta));
+          this.jaCarregou.set(true);
           this.carregando.set(false);
         }
       });

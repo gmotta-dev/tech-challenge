@@ -36,13 +36,14 @@ import { MenuEstado } from './menu';
       border: none;
       background: transparent;
       color: #334155;
-      border-radius: 6px;
-      padding: 0.45rem 0.65rem;
+      border-radius: 7px;
+      padding: 0.48rem 0.65rem;
       font: inherit;
-      font-size: 0.875rem;
+      font-size: 0.84rem;
+      font-weight: 500;
       text-align: left;
       cursor: pointer;
-      transition: background 0.12s, color 0.12s;
+      transition: background 120ms ease, color 120ms ease;
     }
 
     .menu-item:hover:not(:disabled) {
@@ -53,16 +54,15 @@ import { MenuEstado } from './menu';
     .menu-item.ativo {
       background: #eff6ff;
       color: #1d4ed8;
-      font-weight: 600;
     }
 
     .menu-item.perigo {
-      color: #b91c1c;
+      color: #dc2626;
     }
 
     .menu-item.perigo:hover:not(:disabled) {
       background: #fef2f2;
-      color: #991b1b;
+      color: #b91c1c;
     }
 
     .menu-item:disabled {
@@ -73,6 +73,9 @@ import { MenuEstado } from './menu';
     .menu-item-texto {
       flex: 1;
       min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -163,36 +166,39 @@ export class MenuItem {
     .menu-item.perigo {
       display: flex;
       align-items: center;
+      gap: 0.5rem;
       width: 100%;
       border: none;
       background: transparent;
-      color: #b91c1c;
-      border-radius: 6px;
-      padding: 0.45rem 0.65rem;
+      color: #dc2626;
+      border-radius: 7px;
+      padding: 0.48rem 0.65rem;
       font: inherit;
-      font-size: 0.875rem;
+      font-size: 0.84rem;
+      font-weight: 500;
       text-align: left;
       cursor: pointer;
+      transition: background 120ms ease, color 120ms ease;
     }
 
     .menu-item.perigo:hover:not(:disabled) {
       background: #fef2f2;
-      color: #991b1b;
+      color: #b91c1c;
     }
 
     .confirmar-box {
       display: flex;
       flex-direction: column;
-      gap: 0.45rem;
-      padding: 0.5rem 0.6rem;
-      border-radius: 6px;
+      gap: 0.5rem;
+      padding: 0.55rem 0.65rem;
+      border-radius: 7px;
       background: #fef2f2;
       border: 1px solid #fecaca;
     }
 
     .confirmar-texto {
-      font-size: 0.8rem;
-      font-weight: 600;
+      font-size: 0.78rem;
+      font-weight: 500;
       color: #991b1b;
     }
 
@@ -203,18 +209,20 @@ export class MenuItem {
 
     .btn-confirmar,
     .btn-cancelar {
+      flex: 1;
       border-radius: 6px;
-      padding: 0.3rem 0.6rem;
+      padding: 0.34rem 0.55rem;
       font: inherit;
       font-size: 0.78rem;
+      font-weight: 500;
       cursor: pointer;
+      transition: background 120ms ease;
     }
 
     .btn-confirmar {
       border: 1px solid #dc2626;
       background: #dc2626;
       color: #fff;
-      font-weight: 600;
     }
 
     .btn-confirmar:hover:not(:disabled) {
@@ -222,7 +230,7 @@ export class MenuItem {
     }
 
     .btn-cancelar {
-      border: 1px solid #cbd5e1;
+      border: 1px solid #e2e8f0;
       background: #fff;
       color: #334155;
     }

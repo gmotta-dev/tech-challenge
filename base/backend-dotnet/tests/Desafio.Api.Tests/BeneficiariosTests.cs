@@ -66,21 +66,54 @@ public class BeneficiariosTests(ApiFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Criar_enviando_status_inativo_deve_nascer_ativo()
+    public async Task Criar_enviando_campos_do_servidor_deve_ignora_los()
     {
+        var idForjado = Guid.NewGuid();
+        var dataCadastroForjada = new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+
         var resposta = await Client.PostAsync("/beneficiarios", Http.Json(new
         {
+            Id = idForjado,
             NomeCompleto = "Maria Aparecida da Silva",
             Cpf = "52998224725",
             DataNascimento = "1990-05-12",
             PlanoId = Planos.Bronze,
-            Status = "INATIVO"
+            Status = "INATIVO",
+            DataCadastro = dataCadastroForjada
         }));
 
         Assert.Equal(HttpStatusCode.Created, resposta.StatusCode);
 
         var corpo = await resposta.CorpoAsync();
+        Assert.NotEqual(idForjado, corpo.GetProperty("id").GetGuid());
         Assert.Equal("ATIVO", corpo.GetProperty("status").GetString());
+        Assert.NotEqual(dataCadastroForjada, corpo.GetProperty("data_cadastro").GetDateTime().ToUniversalTime());
+    }
+
+    [Fact]
+    public async Task Criar_com_dados_invalidos_deve_devolver_400_detalhando_os_campos()
+    {
+        var amanha = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1)).ToString("yyyy-MM-dd");
+
+        var resposta = await Client.PostAsync("/beneficiarios", Http.Json(new
+        {
+            NomeCompleto = "ab",
+            Cpf = "123",
+            DataNascimento = amanha,
+            PlanoId = Planos.Bronze
+        }));
+
+        Assert.Equal(HttpStatusCode.BadRequest, resposta.StatusCode);
+
+        var corpo = await resposta.CorpoAsync();
+        var campos = corpo.GetProperty("detalhes")
+            .EnumerateArray()
+            .Select(detalhe => detalhe.GetProperty("campo").GetString())
+            .ToList();
+
+        Assert.Contains("nome_completo", campos);
+        Assert.Contains("cpf", campos);
+        Assert.Contains("data_nascimento", campos);
     }
 
     [Theory]
@@ -375,5 +408,55 @@ public class BeneficiariosTests(ApiFixture fixture) : IAsyncLifetime
         }));
 
         Assert.Equal(HttpStatusCode.Conflict, resposta.StatusCode);
+    }
+
+    [Fact]
+    public async Task Inativar_beneficiario_deve_devolver_200_e_manter_registro_nas_consultas()
+    {
+        var beneficiario = (await fixture.SemearBeneficiariosAsync(1, Planos.Bronze, "ATIVO", 600)).Single();
+
+        var resposta = await Client.PutAsync($"/beneficiarios/{beneficiario.Id}", Http.Json(new
+        {
+            NomeCompleto = beneficiario.NomeCompleto,
+            DataNascimento = beneficiario.DataNascimento.ToString("yyyy-MM-dd"),
+            PlanoId = beneficiario.PlanoId,
+            Status = "INATIVO"
+        }));
+
+        Assert.Equal(HttpStatusCode.OK, resposta.StatusCode);
+        var corpo = await resposta.CorpoAsync();
+        Assert.Equal("INATIVO", corpo.GetProperty("status").GetString());
+
+        var consulta = await Client.GetAsync($"/beneficiarios/{beneficiario.Id}");
+        Assert.Equal(HttpStatusCode.OK, consulta.StatusCode);
+
+        var listagem = await (await Client.GetAsync("/beneficiarios?status=INATIVO")).CorpoAsync();
+        Assert.Equal(1, listagem.GetProperty("total").GetInt32());
+    }
+
+    [Fact]
+    public async Task Listar_com_filtro_busca_deve_filtrar_por_nome()
+    {
+        await Client.PostAsync("/beneficiarios", Http.Json(new
+        {
+            NomeCompleto = "Maria Clara Souza",
+            Cpf = "52998224725",
+            DataNascimento = "1990-05-12",
+            PlanoId = Planos.Bronze
+        }));
+        await Client.PostAsync("/beneficiarios", Http.Json(new
+        {
+            NomeCompleto = "Joao Pedro Lima",
+            Cpf = "71428793860",
+            DataNascimento = "1988-03-10",
+            PlanoId = Planos.Bronze
+        }));
+
+        var resposta = await Client.GetAsync("/beneficiarios?busca=maria");
+        Assert.Equal(HttpStatusCode.OK, resposta.StatusCode);
+
+        var corpo = await resposta.CorpoAsync();
+        Assert.Equal(1, corpo.GetProperty("total").GetInt32());
+        Assert.Equal("Maria Clara Souza", corpo.GetProperty("dados")[0].GetProperty("nome_completo").GetString());
     }
 }

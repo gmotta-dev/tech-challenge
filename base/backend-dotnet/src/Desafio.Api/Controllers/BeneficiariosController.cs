@@ -61,9 +61,15 @@ public class BeneficiariosController(BeneficiarioServico servico) : ControllerBa
     [HttpGet]
     [ProducesResponseType<BeneficiariosPaginadosResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ErroResponse>(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> Listar([FromQuery] int pagina = 1, [FromQuery] int tamanho = 10, [FromQuery] StatusBeneficiario? status = null, [FromQuery(Name = "plano_id")] Guid? planoId = null, CancellationToken cancellationToken = default)
+    public async Task<IActionResult> Listar(
+        [FromQuery] int pagina = 1,
+        [FromQuery] int tamanho = 10,
+        [FromQuery] StatusBeneficiario? status = null,
+        [FromQuery(Name = "plano_id")] Guid? planoId = null,
+        [FromQuery] string? busca = null,
+        CancellationToken cancellationToken = default)
     {
-        var filtro = new ListarBeneficiariosFiltro(pagina, tamanho, status, planoId);
+        var filtro = new ListarBeneficiariosFiltro(pagina, tamanho, status, planoId, busca);
         var resultado = await servico.ListarAsync(filtro, cancellationToken);
         var dados = resultado.Dados.Select(BeneficiarioResponse.De).ToList();
 

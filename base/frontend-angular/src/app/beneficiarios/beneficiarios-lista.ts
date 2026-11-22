@@ -1,16 +1,19 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription } from 'rxjs';
 
 import { mensagemDeErro } from '../nucleo/api';
+import { SimuladorApi } from '../nucleo/simulador-api';
 import { Plano } from '../planos/plano';
 import { PlanoServico } from '../planos/plano-servico';
 import { Botao } from '../ui/button';
-import { INPUT_UI } from '../ui/input';
+import { Icone } from '../ui/icon';
 import { MENU_UI } from '../ui/menu';
+import { Paginacao } from '../ui/paginacao';
 import { SELECT_UI } from '../ui/select';
 import { TABELA_UI } from '../ui/tabela';
+import { ToastServico } from '../ui/toast';
 import {
   Beneficiario,
   StatusBeneficiario,
@@ -22,27 +25,32 @@ import { BeneficiarioServico } from './beneficiario-servico';
 
 @Component({
   selector: 'app-beneficiarios-lista',
-  imports: [BeneficiarioForm, Botao, INPUT_UI, MENU_UI, SELECT_UI, TABELA_UI],
+  imports: [BeneficiarioForm, Botao, Icone, MENU_UI, Paginacao, SELECT_UI, TABELA_UI],
   templateUrl: './beneficiarios-lista.html'
 })
 export class BeneficiariosLista {
   private readonly servico = inject(BeneficiarioServico);
   private readonly planoServico = inject(PlanoServico);
+  private readonly simulador = inject(SimuladorApi);
+  private readonly toast = inject(ToastServico);
   private readonly destroyRef = inject(DestroyRef);
 
   private requisicaoLista?: Subscription;
+  private timerBusca?: ReturnType<typeof setTimeout>;
 
   protected readonly beneficiarios = signal<Beneficiario[]>([]);
   protected readonly planos = signal<Plano[]>([]);
   protected readonly carregando = signal(true);
+  protected readonly jaCarregou = signal(false);
+  protected readonly girandoRefresh = signal(false);
   protected readonly erro = signal<string | null>(null);
-  protected readonly sucesso = signal<string | null>(null);
 
   protected readonly pagina = signal(1);
   protected readonly tamanho = signal(10);
   protected readonly total = signal(0);
   protected readonly filtroStatus = signal<StatusBeneficiario | ''>('');
   protected readonly filtroPlanoId = signal('');
+  protected readonly filtroBusca = signal('');
 
   protected readonly formularioAberto = signal(false);
   protected readonly editando = signal<Beneficiario | null>(null);
@@ -55,15 +63,25 @@ export class BeneficiariosLista {
     Math.max(1, Math.ceil(this.total() / this.tamanho()))
   );
   protected readonly temFiltrosAtivos = computed(
-    () => this.filtroStatus() !== '' || this.filtroPlanoId() !== ''
+    () =>
+      this.filtroStatus() !== '' ||
+      this.filtroPlanoId() !== '' ||
+      this.filtroBusca().trim() !== ''
   );
 
   protected readonly formatarCpf = formatarCpf;
   protected readonly formatarData = formatarData;
 
   constructor() {
+    this.destroyRef.onDestroy(() => clearTimeout(this.timerBusca));
     this.carregarPlanos();
     this.carregar();
+
+    effect(() => {
+      if (this.simulador.versaoDados() > 0) {
+        untracked(() => this.carregar());
+      }
+    });
   }
 
   protected nomeDoPlano(planoId: string): string {
@@ -82,6 +100,12 @@ export class BeneficiariosLista {
       });
   }
 
+  protected recarregar(): void {
+    this.girandoRefresh.set(true);
+    setTimeout(() => this.girandoRefresh.set(false), 450);
+    this.carregar();
+  }
+
   protected carregar(): void {
     this.requisicaoLista?.unsubscribe();
     this.carregando.set(true);
@@ -89,13 +113,15 @@ export class BeneficiariosLista {
 
     const status = this.filtroStatus();
     const planoId = this.filtroPlanoId();
+    const busca = this.filtroBusca().trim();
 
     this.requisicaoLista = this.servico
       .listar({
         pagina: this.pagina(),
         tamanho: this.tamanho(),
         status: status || null,
-        plano_id: planoId || null
+        plano_id: planoId || null,
+        busca: busca || null
       })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -104,10 +130,12 @@ export class BeneficiariosLista {
           this.pagina.set(resposta.pagina);
           this.tamanho.set(resposta.tamanho);
           this.total.set(resposta.total);
+          this.jaCarregou.set(true);
           this.carregando.set(false);
         },
         error: (resposta: HttpErrorResponse) => {
           this.erro.set(mensagemDeErro(resposta));
+          this.jaCarregou.set(true);
           this.carregando.set(false);
         }
       });
@@ -125,8 +153,7 @@ export class BeneficiariosLista {
     this.carregar();
   }
 
-  protected alterarTamanho(valor: string): void {
-    const novoTamanho = Number(valor);
+  protected alterarTamanho(novoTamanho: number): void {
     if (novoTamanho >= 1 && novoTamanho <= 100) {
       this.tamanho.set(novoTamanho);
       this.pagina.set(1);
@@ -134,9 +161,20 @@ export class BeneficiariosLista {
     }
   }
 
+  protected alterarBusca(valor: string): void {
+    this.filtroBusca.set(valor);
+    clearTimeout(this.timerBusca);
+    this.timerBusca = setTimeout(() => {
+      this.pagina.set(1);
+      this.carregar();
+    }, 300);
+  }
+
   protected limparFiltros(): void {
+    clearTimeout(this.timerBusca);
     this.filtroStatus.set('');
     this.filtroPlanoId.set('');
+    this.filtroBusca.set('');
     this.pagina.set(1);
     this.carregar();
   }
@@ -150,13 +188,11 @@ export class BeneficiariosLista {
   }
 
   protected abrirCriacao(): void {
-    this.sucesso.set(null);
     this.editando.set(null);
     this.formularioAberto.set(true);
   }
 
   protected abrirEdicao(beneficiario: Beneficiario): void {
-    this.sucesso.set(null);
     this.editando.set(beneficiario);
     this.formularioAberto.set(true);
   }
@@ -170,8 +206,11 @@ export class BeneficiariosLista {
     const eraEdicao = this.editando() !== null;
     this.formularioAberto.set(false);
     this.editando.set(null);
-    this.sucesso.set(
-      eraEdicao ? 'Beneficiário atualizado com sucesso.' : 'Beneficiário cadastrado com sucesso.'
+    this.toast.sucesso(
+      eraEdicao ? 'Beneficiário atualizado' : 'Beneficiário cadastrado',
+      eraEdicao
+        ? 'As alterações foram salvas com sucesso.'
+        : 'O novo cadastro já está disponível na listagem.'
     );
     this.carregar();
   }
@@ -179,7 +218,6 @@ export class BeneficiariosLista {
   protected confirmarExclusao(beneficiario: Beneficiario): void {
     this.excluindoId.set(beneficiario.id);
     this.erro.set(null);
-    this.sucesso.set(null);
 
     this.servico
       .excluir(beneficiario.id)
@@ -187,7 +225,10 @@ export class BeneficiariosLista {
       .subscribe({
         next: () => {
           this.excluindoId.set(null);
-          this.sucesso.set(`Beneficiário "${beneficiario.nome_completo}" excluído.`);
+          this.toast.sucesso(
+            'Beneficiário excluído',
+            `"${beneficiario.nome_completo}" foi removido da listagem.`
+          );
 
           if (this.beneficiarios().length === 1 && this.pagina() > 1) {
             this.pagina.set(this.pagina() - 1);
@@ -197,7 +238,9 @@ export class BeneficiariosLista {
         },
         error: (resposta: HttpErrorResponse) => {
           this.excluindoId.set(null);
-          this.erro.set(mensagemDeErro(resposta));
+          const msg = mensagemDeErro(resposta);
+          this.erro.set(msg);
+          this.toast.erro('Não foi possível excluir', msg);
         }
       });
   }

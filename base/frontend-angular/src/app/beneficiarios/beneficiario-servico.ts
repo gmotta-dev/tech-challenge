@@ -29,6 +29,10 @@ export class BeneficiarioServico {
       params = params.set('plano_id', filtros.plano_id);
     }
 
+    if (filtros.busca?.trim()) {
+      params = params.set('busca', filtros.busca.trim());
+    }
+
     return this.http.get<BeneficiariosPaginados>(`${this.base}/beneficiarios`, { params });
   }
 

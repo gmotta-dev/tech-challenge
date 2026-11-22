@@ -17,7 +17,7 @@ const INPUT_BASE =
           [attr.for]="para() || null"
           [class]="
             compacto()
-              ? 'text-xs font-semibold tracking-wide text-slate-600 uppercase'
+              ? 'text-xs font-medium text-slate-500'
               : 'text-sm font-medium text-slate-700'
           "
         >

@@ -22,6 +22,7 @@ export interface FiltrosBeneficiarios {
   tamanho: number;
   status?: StatusBeneficiario | null;
   plano_id?: string | null;
+  busca?: string | null;
 }
 
 export interface CriarBeneficiarioPayload {

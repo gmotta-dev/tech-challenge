@@ -40,6 +40,12 @@ public class BeneficiarioServico(AppDbContext db)
             consulta = consulta.Where(b => b.PlanoId == filtro.PlanoId);
         }
 
+        if (!string.IsNullOrWhiteSpace(filtro.Busca))
+        {
+            var termo = filtro.Busca.Trim();
+            consulta = consulta.Where(b => EF.Functions.ILike(b.NomeCompleto, $"%{termo}%"));
+        }
+
         var total = await consulta.CountAsync(cancellationToken);
 
         var dados = await consulta
@@ -55,10 +61,10 @@ public class BeneficiarioServico(AppDbContext db)
     public async Task<Beneficiario> ObterAsync(Guid id, CancellationToken cancellationToken)
     {
         return await db.Beneficiarios.FirstOrDefaultAsync(b => b.Id == id, cancellationToken)
-            ?? throw new NaoEncontradoException("Beneficiario não encontrado");
+            ?? throw new NaoEncontradoException("Beneficiário não encontrado");
     }
 
-    public async Task<Beneficiario>CriarAsync(BeneficiarioRequestDados dados, CancellationToken cancellationToken)
+    public async Task<Beneficiario> CriarAsync(BeneficiarioRequestDados dados, CancellationToken cancellationToken)
     {
         var beneficiario =  new Beneficiario(dados.NomeCompleto, dados.Cpf, dados.DataNascimento, dados.PlanoId);
 
@@ -115,7 +121,9 @@ public class BeneficiarioServico(AppDbContext db)
           }
           catch(DbUpdateException excecao) when (EhViolacaoDeUnicidade(excecao))
           {
-            throw new ConflitoException("Já existe um beneficiário cadastrado com esse CPF");
+            throw new ConflitoException(
+                "Já existe um beneficiário cadastrado com esse CPF",
+                [new DetalheErro("cpf", "duplicado")]);
           }
     }
 
@@ -152,7 +160,8 @@ public sealed record ListarBeneficiariosFiltro(
     int Pagina,
     int Tamanho,
     StatusBeneficiario? Status,
-    Guid? PlanoId);
+    Guid? PlanoId,
+    string? Busca = null);
 
 public sealed record BeneficiariosPaginados(
     IReadOnlyList<Beneficiario> Dados,

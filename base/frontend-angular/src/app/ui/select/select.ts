@@ -14,6 +14,7 @@ import {
 } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 
+import { Icone } from '../icon';
 import { MenuEstado, MenuItem, MenuPainel, MenuTrigger } from '../menu';
 
 @Injectable()
@@ -78,7 +79,7 @@ export class SelectOpcao implements AfterViewInit {
 
 @Component({
   selector: 'app-select',
-  imports: [MenuTrigger, MenuPainel],
+  imports: [Icone, MenuTrigger, MenuPainel],
   providers: [
     MenuEstado,
     SelectEstado,
@@ -99,7 +100,7 @@ export class SelectOpcao implements AfterViewInit {
       [disabled]="estaDesabilitado()"
     >
       <span class="select-valor">{{ rotuloSelecionado() || placeholder() }}</span>
-      <span class="select-seta" aria-hidden="true">▾</span>
+      <app-icone nome="chevron-down" [tamanho]="14" class="select-seta" />
     </button>
 
     <app-menu-painel [pesquisavel]="pesquisavel()" [placeholderBusca]="placeholderBusca()">
