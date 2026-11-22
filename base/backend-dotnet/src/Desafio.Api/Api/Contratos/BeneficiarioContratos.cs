@@ -38,3 +38,9 @@ public sealed record BeneficiarioResponse(
             beneficiario.DataCadastro
         );
 }
+
+public sealed record BeneficiariosPaginadosResponse(
+    IReadOnlyList<BeneficiarioResponse> Dados,
+    int Pagina,
+    int Tamanho,
+    int Total);

@@ -9,6 +9,49 @@ public class BeneficiarioServico(AppDbContext db)
 {
     private const string CodigoViolacaoDeUnicidade = "23505";
 
+    public async Task<BeneficiariosPaginados> ListarAsync(ListarBeneficiariosFiltro filtro, CancellationToken cancellationToken)
+    {
+        var detalhes = new List<DetalheErro>();
+
+        if (filtro.Pagina < 1)
+        {
+            detalhes.Add(new DetalheErro("pagina", "invalido"));
+        }
+
+        if (filtro.Tamanho is < 1 or > 100)
+        {
+            detalhes.Add(new DetalheErro("tamanho", "invalido"));
+        }
+
+        if (detalhes.Count > 0)
+        {
+            throw new ValidacaoException("Parâmetros de paginação inválidos", detalhes);
+        }
+
+        var consulta = db.Beneficiarios.AsNoTracking();
+
+        if (filtro.Status is not null)
+        {
+            consulta = consulta.Where(b => b.Status == filtro.Status);
+        }
+
+        if (filtro.PlanoId is not null)
+        {
+            consulta = consulta.Where(b => b.PlanoId == filtro.PlanoId);
+        }
+
+        var total = await consulta.CountAsync(cancellationToken);
+
+        var dados = await consulta
+            .OrderBy(b => b.NomeCompleto)
+            .ThenBy(b => b.Id)
+            .Skip((filtro.Pagina - 1) * filtro.Tamanho)
+            .Take(filtro.Tamanho)
+            .ToListAsync(cancellationToken);
+
+        return new BeneficiariosPaginados(dados, filtro.Pagina, filtro.Tamanho, total);
+    }
+
     public async Task<Beneficiario> ObterAsync(Guid id, CancellationToken cancellationToken)
     {
         return await db.Beneficiarios.FirstOrDefaultAsync(b => b.Id == id, cancellationToken)
@@ -104,3 +147,15 @@ public sealed record AtualizarBeneficiarioDados(
     DateOnly? DataNascimento,
     Guid? PlanoId,
     StatusBeneficiario? Status);
+
+public sealed record ListarBeneficiariosFiltro(
+    int Pagina,
+    int Tamanho,
+    StatusBeneficiario? Status,
+    Guid? PlanoId);
+
+public sealed record BeneficiariosPaginados(
+    IReadOnlyList<Beneficiario> Dados,
+    int Pagina,
+    int Tamanho,
+    int Total);

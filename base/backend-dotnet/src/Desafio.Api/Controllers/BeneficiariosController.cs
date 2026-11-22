@@ -1,16 +1,14 @@
 using Desafio.Api.Api.Contratos;
 using Desafio.Api.Aplicacao;
 using Desafio.Api.Dominio;
-using Desafio.Api.Infraestrutura;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 namespace Desafio.Api.Controllers;
 
 [ApiController]
 [Route("beneficiarios")]
 [Produces("application/json")]
-public class BeneficiariosController(BeneficiarioServico servico, AppDbContext db) : ControllerBase
+public class BeneficiariosController(BeneficiarioServico servico) : ControllerBase
 {
     [HttpGet("{id:guid}")]
     [ProducesResponseType<BeneficiarioResponse>(StatusCodes.Status200OK)]
@@ -61,18 +59,14 @@ public class BeneficiariosController(BeneficiarioServico servico, AppDbContext d
     }
 
     [HttpGet]
-    public async Task<IActionResult> Listar()
+    [ProducesResponseType<BeneficiariosPaginadosResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ErroResponse>(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> Listar([FromQuery] int pagina = 1, [FromQuery] int tamanho = 10, [FromQuery] StatusBeneficiario? status = null, [FromQuery(Name = "plano_id")] Guid? planoId = null, CancellationToken cancellationToken = default)
     {
-        var lista = await db.Beneficiarios.ToListAsync();
+        var filtro = new ListarBeneficiariosFiltro(pagina, tamanho, status, planoId);
+        var resultado = await servico.ListarAsync(filtro, cancellationToken);
+        var dados = resultado.Dados.Select(BeneficiarioResponse.De).ToList();
 
-        // O plano é resolvido aqui, e não na consulta principal, porque o FindAsync usa o
-        // cache do contexto: a listagem continua fazendo uma única ida ao banco, qualquer
-        // que seja o tamanho da página.
-        foreach (var b in lista)
-        {
-            b.Plano = await db.Planos.FindAsync(b.PlanoId);
-        }
-
-        return Ok(lista);
+        return Ok(new BeneficiariosPaginadosResponse(dados, resultado.Pagina, resultado.Tamanho, resultado.Total));
     }
 }

@@ -30,6 +30,10 @@ public partial class Beneficiario
         {
             detalhes.Add(new DetalheErro("cpf", "formato_invalido"));
         }
+        else if (!CpfValido(cpf))
+        {
+            detalhes.Add(new DetalheErro("cpf", "invalido"));
+        }
 
         Cpf = cpf;
         DefinirDados(nomeCompleto, dataNascimento, planoId, detalhes);
@@ -127,6 +131,29 @@ public partial class Beneficiario
         NomeCompleto = nomeCompleto;
         DataNascimento = dataNascimento!.Value;
         PlanoId = planoId!.Value;
+    }
+
+    private static bool CpfValido(string cpf)
+    {
+        if (cpf.All(c => c == cpf[0]))
+        {
+            return false;
+        }
+
+        return DigitoVerificador(cpf, 9) == cpf[9] - '0' &&
+               DigitoVerificador(cpf, 10) == cpf[10] - '0';
+    }
+
+    private static int DigitoVerificador(string cpf, int tamanho)
+    {
+        var soma = 0;
+        for (var i = 0; i < tamanho; i++)
+        {
+            soma += (cpf[i] - '0') * (tamanho + 1 - i);
+        }
+
+        var resto = soma * 10 % 11;
+        return resto == 10 ? 0 : resto;
     }
 
     [GeneratedRegex("^[0-9]{11}$")]

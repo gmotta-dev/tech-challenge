@@ -72,6 +72,34 @@ public class BeneficiariosTests(ApiFixture fixture) : IAsyncLifetime
         Assert.Equal("ATIVO", corpo.GetProperty("status").GetString());
     }
 
+    [Theory]
+    [InlineData("11111111111")]
+    [InlineData("52998224720")]
+    [InlineData("123")]
+    public async Task Criar_com_cpf_invalido_deve_devolver_400(string cpfInvalido)
+    {
+        var resposta = await Client.PostAsync("/beneficiarios", Http.Json(CorpoDeCriacao(cpfInvalido)));
+
+        Assert.Equal(HttpStatusCode.BadRequest, resposta.StatusCode);
+    }
+
+    [Fact]
+    public async Task Plano_excluido_nao_aceita_novos_beneficiarios_mas_mantem_os_existentes()
+    {
+        var existente = (await fixture.SemearBeneficiariosAsync(1, Planos.Bronze)).Single();
+
+        var exclusaoPlano = await Client.DeleteAsync($"/planos/{Planos.Bronze}");
+        Assert.Equal(HttpStatusCode.NoContent, exclusaoPlano.StatusCode);
+
+        var consultaExistente = await Client.GetAsync($"/beneficiarios/{existente.Id}");
+        Assert.Equal(HttpStatusCode.OK, consultaExistente.StatusCode);
+
+        var novoNoPlanoExcluido = await Client.PostAsync(
+            "/beneficiarios",
+            Http.Json(CorpoDeCriacao("52998224725", Planos.Bronze)));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, novoNoPlanoExcluido.StatusCode);
+    }
+
     // ------------------------------------------------------------------ consulta por id
 
     [Fact]
@@ -272,16 +300,42 @@ public class BeneficiariosTests(ApiFixture fixture) : IAsyncLifetime
             });
     }
 
+    // Ajustado de 20 para 10 seguindo a SPEC (seção 3): tamanho padrão é 10 quando ausente.
+    // Decisão registrada no README.
     [Fact]
-    public async Task Listar_sem_informar_tamanho_deve_devolver_20_itens_por_pagina()
+    public async Task Listar_sem_informar_tamanho_deve_devolver_10_itens_por_pagina()
     {
         await fixture.SemearBeneficiariosAsync(25);
 
         var corpo = await (await Client.GetAsync("/beneficiarios")).CorpoAsync();
 
-        Assert.Equal(20, corpo.GetProperty("dados").GetArrayLength());
-        Assert.Equal(20, corpo.GetProperty("tamanho").GetInt32());
+        Assert.Equal(10, corpo.GetProperty("dados").GetArrayLength());
+        Assert.Equal(10, corpo.GetProperty("tamanho").GetInt32());
         Assert.Equal(25, corpo.GetProperty("total").GetInt32());
+    }
+
+    [Fact]
+    public async Task Listar_com_paginacao_invalida_deve_devolver_400()
+    {
+        var paginaInvalida = await Client.GetAsync("/beneficiarios?pagina=0");
+        var tamanhoInvalido = await Client.GetAsync("/beneficiarios?tamanho=101");
+
+        Assert.Equal(HttpStatusCode.BadRequest, paginaInvalida.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, tamanhoInvalido.StatusCode);
+    }
+
+    [Fact]
+    public async Task Listar_pagina_alem_do_total_deve_devolver_200_com_dados_vazios()
+    {
+        await fixture.SemearBeneficiariosAsync(3);
+
+        var resposta = await Client.GetAsync("/beneficiarios?pagina=10&tamanho=10");
+
+        Assert.Equal(HttpStatusCode.OK, resposta.StatusCode);
+
+        var corpo = await resposta.CorpoAsync();
+        Assert.Equal(0, corpo.GetProperty("dados").GetArrayLength());
+        Assert.Equal(3, corpo.GetProperty("total").GetInt32());
     }
 
     // Ajustado de 200 para 409 seguindo a SPEC (seção 2.3): beneficiário INATIVO é congelado
