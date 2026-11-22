@@ -9,9 +9,10 @@ body {
 }
 
 body {
-  background: #f4f5f7;
-  color: #111827;
+  background: #f1f5f9;
+  color: #0f172a;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   font-size: 15px;
   line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
 }

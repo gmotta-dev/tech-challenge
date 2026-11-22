@@ -1,0 +1,127 @@
+<div class="backdrop" (click)="fechar()">
+  <div class="modal" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+    <header class="modal-cabecalho">
+      <div>
+        <h3>{{ editando() ? 'Editar beneficiário' : 'Novo beneficiário' }}</h3>
+        <p class="subtitulo">
+          {{
+            editando()
+              ? 'Atualize os dados cadastrais ou a situação do beneficiário.'
+              : 'Preencha os dados abaixo para cadastrar um novo beneficiário.'
+          }}
+        </p>
+      </div>
+      <button type="button" class="btn-fechar" (click)="fechar()" [disabled]="salvando()" aria-label="Fechar">
+        ✕
+      </button>
+    </header>
+
+    @if (erroApi()) {
+      <div class="alerta-erro" role="alert">
+        <strong>Não foi possível salvar:</strong> {{ erroApi() }}
+      </div>
+    }
+
+    <form [formGroup]="form" (ngSubmit)="salvar()" novalidate>
+      <div class="grade">
+        <div class="campo largura-total">
+          <label for="nome_completo">Nome completo</label>
+          <input
+            id="nome_completo"
+            type="text"
+            formControlName="nome_completo"
+            placeholder="Ex.: Maria Aparecida da Silva"
+            autocomplete="name"
+          />
+          @if (campoInvalido('nome_completo')) {
+            <span class="erro-campo">
+              @if (form.controls.nome_completo.errors?.['obrigatorio']) {
+                Informe o nome completo.
+              } @else {
+                O nome precisa ter entre 3 e 120 caracteres.
+              }
+            </span>
+          }
+        </div>
+
+        <div class="campo">
+          <label for="cpf">CPF</label>
+          <input
+            id="cpf"
+            type="text"
+            formControlName="cpf"
+            maxlength="11"
+            inputmode="numeric"
+            placeholder="11 dígitos sem pontuação"
+          />
+          @if (editando()) {
+            <span class="dica">O CPF não pode ser alterado após o cadastro.</span>
+          } @else if (campoInvalido('cpf')) {
+            <span class="erro-campo">
+              @if (form.controls.cpf.errors?.['obrigatorio']) {
+                Informe o CPF.
+              } @else if (form.controls.cpf.errors?.['formato']) {
+                Use exatamente 11 dígitos numéricos, sem pontos ou traço.
+              } @else {
+                CPF inválido (verifique os dígitos).
+              }
+            </span>
+          }
+        </div>
+
+        <div class="campo">
+          <label for="data_nascimento">Data de nascimento</label>
+          <input id="data_nascimento" type="date" formControlName="data_nascimento" />
+          @if (campoInvalido('data_nascimento')) {
+            <span class="erro-campo">
+              @if (form.controls.data_nascimento.errors?.['obrigatorio']) {
+                Informe a data de nascimento.
+              } @else {
+                A data de nascimento precisa ser anterior a hoje.
+              }
+            </span>
+          }
+        </div>
+
+        <div class="campo" [class.largura-total]="!editando()">
+          <label for="plano_id">Plano</label>
+          <select id="plano_id" formControlName="plano_id">
+            <option value="">Selecione um plano...</option>
+            @for (plano of planos(); track plano.id) {
+              <option [value]="plano.id">
+                {{ plano.nome }} (ANS {{ plano.codigo_registro_ans }})
+              </option>
+            }
+          </select>
+          @if (campoInvalido('plano_id')) {
+            <span class="erro-campo">Selecione um plano.</span>
+          }
+        </div>
+
+        @if (editando()) {
+          <div class="campo">
+            <label for="status">Situação</label>
+            <select id="status" formControlName="status">
+              <option value="ATIVO">Ativo</option>
+              <option value="INATIVO">Inativo</option>
+            </select>
+            @if (beneficiario()?.status === 'INATIVO' && form.controls.status.value === 'INATIVO') {
+              <span class="dica">
+                Registro inativo é congelado. Para alterar dados cadastrais, mude para Ativo.
+              </span>
+            }
+          </div>
+        }
+      </div>
+
+      <footer class="modal-rodape">
+        <button type="button" class="btn-secundario" (click)="fechar()" [disabled]="salvando()">
+          Cancelar
+        </button>
+        <button type="submit" class="btn-primario" [disabled]="salvando()">
+          {{ salvando() ? 'Salvando...' : editando() ? 'Salvar alterações' : 'Cadastrar' }}
+        </button>
+      </footer>
+    </form>
+  </div>
+</div>

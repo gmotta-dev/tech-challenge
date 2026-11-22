@@ -1,0 +1,218 @@
+<section class="cartao">
+  <header class="cabecalho">
+    <div>
+      <h2>Beneficiários</h2>
+      <p class="resumo">
+        @if (!carregando() && !erro()) {
+          {{ total() }} {{ total() === 1 ? 'registro encontrado' : 'registros encontrados' }}
+        } @else {
+          Gerencie cadastros, vínculos de plano e situação.
+        }
+      </p>
+    </div>
+
+    <div class="acoes-topo">
+      <button type="button" class="btn-secundario" (click)="carregar()" [disabled]="carregando()">
+        Recarregar
+      </button>
+      <button type="button" class="btn-primario" (click)="abrirCriacao()">
+        + Novo beneficiário
+      </button>
+    </div>
+  </header>
+
+  <div class="barra-filtros">
+    <div class="filtro">
+      <label for="filtro-status">Situação</label>
+      <select
+        id="filtro-status"
+        [value]="filtroStatus()"
+        (change)="alterarFiltroStatus($any($event.target).value)"
+      >
+        <option value="">Todas</option>
+        <option value="ATIVO">Ativo</option>
+        <option value="INATIVO">Inativo</option>
+      </select>
+    </div>
+
+    <div class="filtro">
+      <label for="filtro-plano">Plano</label>
+      <select
+        id="filtro-plano"
+        [value]="filtroPlanoId()"
+        (change)="alterarFiltroPlano($any($event.target).value)"
+      >
+        <option value="">Todos os planos</option>
+        @for (plano of planos(); track plano.id) {
+          <option [value]="plano.id">{{ plano.nome }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="filtro filtro-curto">
+      <label for="filtro-tamanho">Por página</label>
+      <select
+        id="filtro-tamanho"
+        [value]="tamanho()"
+        (change)="alterarTamanho($any($event.target).value)"
+      >
+        <option [value]="5">5</option>
+        <option [value]="10">10</option>
+        <option [value]="20">20</option>
+        <option [value]="50">50</option>
+      </select>
+    </div>
+
+    @if (temFiltrosAtivos()) {
+      <button type="button" class="btn-limpar" (click)="limparFiltros()">Limpar filtros</button>
+    }
+  </div>
+
+  @if (sucesso()) {
+    <div class="alerta sucesso" role="status">
+      <span>{{ sucesso() }}</span>
+      <button type="button" class="btn-fechar-alerta" (click)="sucesso.set(null)" aria-label="Fechar aviso">
+        ✕
+      </button>
+    </div>
+  }
+
+  @if (erro()) {
+    <div class="alerta erro" role="alert">
+      <span>{{ erro() }}</span>
+      <button type="button" class="btn-fechar-alerta" (click)="erro.set(null)" aria-label="Fechar erro">
+        ✕
+      </button>
+    </div>
+  }
+
+  @if (carregando()) {
+    <div class="estado-vazio">
+      <p>Carregando beneficiários...</p>
+    </div>
+  } @else if (beneficiarios().length === 0) {
+    <div class="estado-vazio">
+      @if (temFiltrosAtivos()) {
+        <p>Nenhum beneficiário encontrado para os filtros aplicados.</p>
+        <button type="button" class="btn-secundario" (click)="limparFiltros()">
+          Limpar filtros
+        </button>
+      } @else {
+        <p>Nenhum beneficiário cadastrado ainda.</p>
+        <button type="button" class="btn-primario" (click)="abrirCriacao()">
+          Cadastrar primeiro beneficiário
+        </button>
+      }
+    </div>
+  } @else {
+    <div class="tabela-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>Nome completo</th>
+            <th>CPF</th>
+            <th>Nascimento</th>
+            <th>Plano</th>
+            <th>Situação</th>
+            <th class="col-acoes">Ações</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (beneficiario of beneficiarios(); track beneficiario.id) {
+            <tr>
+              <td class="celula-nome">{{ beneficiario.nome_completo }}</td>
+              <td class="celula-mono">{{ formatarCpf(beneficiario.cpf) }}</td>
+              <td>{{ formatarData(beneficiario.data_nascimento) }}</td>
+              <td>{{ nomeDoPlano(beneficiario.plano_id) }}</td>
+              <td>
+                <span
+                  class="badge"
+                  [class.ativo]="beneficiario.status === 'ATIVO'"
+                  [class.inativo]="beneficiario.status === 'INATIVO'"
+                >
+                  {{ beneficiario.status === 'ATIVO' ? 'Ativo' : 'Inativo' }}
+                </span>
+              </td>
+              <td class="col-acoes">
+                @if (confirmandoExclusaoId() === beneficiario.id) {
+                  <div class="acoes-linha">
+                    <button
+                      type="button"
+                      class="btn-perigo"
+                      (click)="confirmarExclusao(beneficiario)"
+                      [disabled]="excluindoId() === beneficiario.id"
+                    >
+                      {{ excluindoId() === beneficiario.id ? 'Excluindo...' : 'Confirmar' }}
+                    </button>
+                    <button
+                      type="button"
+                      class="btn-texto"
+                      (click)="cancelarExclusao()"
+                      [disabled]="excluindoId() === beneficiario.id"
+                    >
+                      Cancelar
+                    </button>
+                  </div>
+                } @else {
+                  <div class="acoes-linha">
+                    <button
+                      type="button"
+                      class="btn-acao"
+                      (click)="abrirEdicao(beneficiario)"
+                      [disabled]="excluindoId() !== null"
+                    >
+                      Editar
+                    </button>
+                    <button
+                      type="button"
+                      class="btn-acao perigo"
+                      (click)="pedirConfirmacaoExclusao(beneficiario.id)"
+                      [disabled]="excluindoId() !== null"
+                    >
+                      Excluir
+                    </button>
+                  </div>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <footer class="paginacao">
+      <span class="info-paginacao">
+        Página <strong>{{ pagina() }}</strong> de <strong>{{ totalPaginas() }}</strong> · Total:
+        <strong>{{ total() }}</strong>
+      </span>
+
+      <div class="controles-paginacao">
+        <button
+          type="button"
+          class="btn-secundario"
+          (click)="irParaPagina(pagina() - 1)"
+          [disabled]="pagina() <= 1 || carregando()"
+        >
+          ← Anterior
+        </button>
+        <button
+          type="button"
+          class="btn-secundario"
+          (click)="irParaPagina(pagina() + 1)"
+          [disabled]="pagina() >= totalPaginas() || carregando()"
+        >
+          Próxima →
+        </button>
+      </div>
+    </footer>
+  }
+</section>
+
+@if (formularioAberto()) {
+  <app-beneficiario-form
+    [beneficiario]="editando()"
+    [planos]="planos()"
+    (salvo)="aoSalvar()"
+    (cancelado)="fecharFormulario()"
+  />
+}
