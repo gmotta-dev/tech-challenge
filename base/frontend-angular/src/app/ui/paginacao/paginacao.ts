@@ -46,7 +46,7 @@ import { SELECT_UI } from '../select';
             appBotao
             variante="secundario"
             tamanho="sm"
-            class="min-w-[96px]"
+            class="h-9 min-w-[96px]"
             [disabled]="paginaSegura() <= 1 || total() === 0 || desabilitado()"
             (click)="paginaChange.emit(paginaSegura() - 1)"
           >
@@ -63,7 +63,7 @@ import { SELECT_UI } from '../select';
             appBotao
             variante="secundario"
             tamanho="sm"
-            class="min-w-[96px]"
+            class="h-9 min-w-[96px]"
             [disabled]="paginaSegura() >= totalPaginas() || total() === 0 || desabilitado()"
             (click)="paginaChange.emit(paginaSegura() + 1)"
           >

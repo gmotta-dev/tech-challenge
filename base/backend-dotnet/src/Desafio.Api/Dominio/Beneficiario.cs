@@ -69,6 +69,10 @@ public partial class Beneficiario
         {
             detalhes.Add(new DetalheErro("status", "obrigatorio"));
         }
+        else if (!Enum.IsDefined(status.Value))
+        {
+            detalhes.Add(new DetalheErro("status", "invalido"));
+        }
 
         // Beneficiário INATIVO é congelado: alterar dados cadastrais sem reativar gera 409.
         if (Status == StatusBeneficiario.INATIVO && status == StatusBeneficiario.INATIVO)

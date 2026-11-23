@@ -18,8 +18,8 @@ const VARIANTES: Record<VarianteBotao, string> = {
 
 const TAMANHOS: Record<TamanhoBotao, string> = {
   sm: 'px-2.5 py-1.5 text-xs',
-  md: 'px-3.5 py-2 text-sm',
-  icone: 'size-8 p-0 text-base'
+  md: 'h-9 px-3.5 text-sm',
+  icone: 'size-9 p-0 text-base'
 };
 
 @Directive({

@@ -23,9 +23,14 @@ public class BeneficiarioServico(AppDbContext db)
             detalhes.Add(new DetalheErro("tamanho", "invalido"));
         }
 
+        if (filtro.Status is not null && !Enum.IsDefined(filtro.Status.Value))
+        {
+            detalhes.Add(new DetalheErro("status", "invalido"));
+        }
+
         if (detalhes.Count > 0)
         {
-            throw new ValidacaoException("Parâmetros de paginação inválidos", detalhes);
+            throw new ValidacaoException("Parâmetros de consulta inválidos", detalhes);
         }
 
         var consulta = db.Beneficiarios.AsNoTracking();
@@ -66,7 +71,7 @@ public class BeneficiarioServico(AppDbContext db)
 
     public async Task<Beneficiario> CriarAsync(BeneficiarioRequestDados dados, CancellationToken cancellationToken)
     {
-        var beneficiario =  new Beneficiario(dados.NomeCompleto, dados.Cpf, dados.DataNascimento, dados.PlanoId);
+        var beneficiario = new Beneficiario(dados.NomeCompleto, dados.Cpf, dados.DataNascimento, dados.PlanoId);
 
         await GarantirPlanoExistenteAsync(beneficiario.PlanoId, cancellationToken);
         await GarantirCpfUnicoAsync(beneficiario.Cpf, cancellationToken);
@@ -98,49 +103,47 @@ public class BeneficiarioServico(AppDbContext db)
     private async Task GarantirCpfUnicoAsync(string cpf, CancellationToken cancellationToken)
     {
         var conflito = await db.Beneficiarios
-              .IgnoreQueryFilters()
-              .AsNoTracking()
-              .Where(b => b.Cpf == cpf)
-              .FirstOrDefaultAsync(cancellationToken);
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(b => b.Cpf == cpf)
+            .FirstOrDefaultAsync(cancellationToken);
 
-        if (conflito is null) 
+        if (conflito is null)
         {
             return;
         }
 
         throw new ConflitoException(
-              "Já existe um beneficiário cadastrado com esse CPF",
-              [new DetalheErro("cpf", "duplicado")]);
+            "Já existe um beneficiário cadastrado com esse CPF",
+            [new DetalheErro("cpf", "duplicado")]);
     }
 
     private async Task SalvarAsync(CancellationToken cancellationToken)
     {
-          try
-          {
-              await db.SaveChangesAsync(cancellationToken);
-          }
-          catch(DbUpdateException excecao) when (EhViolacaoDeUnicidade(excecao))
-          {
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException excecao) when (EhViolacaoDeUnicidade(excecao))
+        {
             throw new ConflitoException(
                 "Já existe um beneficiário cadastrado com esse CPF",
                 [new DetalheErro("cpf", "duplicado")]);
-          }
+        }
     }
 
     private static bool EhViolacaoDeUnicidade(DbUpdateException excecao) =>
         excecao.InnerException is PostgresException postgres &&
         postgres.SqlState == CodigoViolacaoDeUnicidade;
-    
 
     private async Task GarantirPlanoExistenteAsync(Guid planoId, CancellationToken cancellationToken)
     {
-        var exists = await db.Planos.AnyAsync(p => p.Id == planoId, cancellationToken);
+        var planoExiste = await db.Planos.AnyAsync(p => p.Id == planoId, cancellationToken);
 
-        if (!exists)
+        if (!planoExiste)
         {
             throw new NaoProcessavelException("Plano não encontrado", [new DetalheErro("plano_id", "inexistente")]);
         }
-
     }
 }
 

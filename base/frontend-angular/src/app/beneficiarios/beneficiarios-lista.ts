@@ -95,7 +95,8 @@ export class BeneficiariosLista {
       .subscribe({
         next: (planos) => this.planos.set(planos),
         error: () => {
-          // O bloco de planos já exibe erro se a API estiver fora.
+          // Erro de rede já é exibido pela carga principal de beneficiários;
+          // recarregar() tenta buscar os planos novamente se a lista estiver vazia.
         }
       });
   }
@@ -103,6 +104,9 @@ export class BeneficiariosLista {
   protected recarregar(): void {
     this.girandoRefresh.set(true);
     setTimeout(() => this.girandoRefresh.set(false), 450);
+    if (this.planos().length === 0) {
+      this.carregarPlanos();
+    }
     this.carregar();
   }
 

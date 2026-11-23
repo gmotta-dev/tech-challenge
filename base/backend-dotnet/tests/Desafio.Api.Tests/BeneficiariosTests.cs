@@ -459,4 +459,80 @@ public class BeneficiariosTests(ApiFixture fixture) : IAsyncLifetime
         Assert.Equal(1, corpo.GetProperty("total").GetInt32());
         Assert.Equal("Maria Clara Souza", corpo.GetProperty("dados")[0].GetProperty("nome_completo").GetString());
     }
+
+    [Fact]
+    public async Task Atualizar_com_status_numerico_invalido_deve_devolver_400()
+    {
+        var beneficiario = (await fixture.SemearBeneficiariosAsync(1)).Single();
+
+        var resposta = await Client.PutAsync($"/beneficiarios/{beneficiario.Id}", Http.Json(new
+        {
+            NomeCompleto = beneficiario.NomeCompleto,
+            DataNascimento = beneficiario.DataNascimento.ToString("yyyy-MM-dd"),
+            PlanoId = beneficiario.PlanoId,
+            Status = 99
+        }));
+
+        Assert.Equal(HttpStatusCode.BadRequest, resposta.StatusCode);
+    }
+
+    [Fact]
+    public async Task Listar_com_status_numerico_invalido_deve_devolver_400()
+    {
+        var resposta = await Client.GetAsync("/beneficiarios?status=99");
+
+        Assert.Equal(HttpStatusCode.BadRequest, resposta.StatusCode);
+    }
+
+    [Fact]
+    public async Task Criar_com_data_nascimento_hoje_deve_devolver_400()
+    {
+        var hoje = DateOnly.FromDateTime(DateTime.UtcNow).ToString("yyyy-MM-dd");
+
+        var resposta = await Client.PostAsync("/beneficiarios", Http.Json(new
+        {
+            NomeCompleto = "Maria Aparecida da Silva",
+            Cpf = "52998224725",
+            DataNascimento = hoje,
+            PlanoId = Planos.Bronze
+        }));
+
+        Assert.Equal(HttpStatusCode.BadRequest, resposta.StatusCode);
+    }
+
+    [Fact]
+    public async Task Atualizar_apontando_para_plano_excluido_deve_devolver_422()
+    {
+        var beneficiario = (await fixture.SemearBeneficiariosAsync(1, Planos.Bronze)).Single();
+        await Client.DeleteAsync($"/planos/{Planos.Prata}");
+
+        var resposta = await Client.PutAsync($"/beneficiarios/{beneficiario.Id}", Http.Json(new
+        {
+            NomeCompleto = beneficiario.NomeCompleto,
+            DataNascimento = beneficiario.DataNascimento.ToString("yyyy-MM-dd"),
+            PlanoId = Planos.Prata,
+            Status = "ATIVO"
+        }));
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, resposta.StatusCode);
+    }
+
+    [Fact]
+    public async Task Listar_todas_as_paginas_deve_devolver_cada_registro_exatamente_uma_vez()
+    {
+        var semeados = await fixture.SemearBeneficiariosAsync(12);
+        var idsRecebidos = new List<Guid>();
+
+        for (var pagina = 1; pagina <= 3; pagina++)
+        {
+            var corpo = await (await Client.GetAsync($"/beneficiarios?pagina={pagina}&tamanho=5")).CorpoAsync();
+            idsRecebidos.AddRange(
+                corpo.GetProperty("dados")
+                    .EnumerateArray()
+                    .Select(item => item.GetProperty("id").GetGuid()));
+        }
+
+        Assert.Equal(semeados.Count, idsRecebidos.Count);
+        Assert.Equal(semeados.Count, idsRecebidos.Distinct().Count());
+    }
 }

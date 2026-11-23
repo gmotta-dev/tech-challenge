@@ -2,11 +2,9 @@
 
 ## 1. Resumo da entrega
 
-Corrigi os defeitos do módulo de **Beneficiários** na API (.NET 10) e implementei os endpoints que faltavam (`GET /beneficiarios/{id}`, `PUT /beneficiarios/{id}`, `DELETE /beneficiarios/{id}`), além de paginação estável e filtros combináveis em `GET /beneficiarios`, seguindo o padrão estrutural do módulo de `Planos` (domínio rico, serviço com `AppDbContext`, contratos em `Api/Contratos`, exceções de domínio + middleware centralizado e `snake_case`).
+Corrigi os defeitos do módulo de Beneficiários na API (.NET 10) e implementei os endpoints que faltavam (`GET /beneficiarios/{id}`, `PUT /beneficiarios/{id}` e `DELETE /beneficiarios/{id}`), além de paginação estável e filtros combináveis em `GET /beneficiarios`, seguindo o padrão do módulo de Planos.
 
-No **frontend (Angular 20)**, implementei o fluxo completo de Beneficiários (listagem paginada, busca por nome, filtros combináveis por situação e plano, cadastro, edição e exclusão com confirmação), estruturei a navegação em rotas (`/` e `/planos`) e criei componentes reutilizáveis no padrão *Compound Components* (`ui/menu`, `ui/select`, `ui/tabela`, `ui/button`, `ui/input`, `ui/paginacao`, `ui/toast`).
-
-Não implementei CRUD de Planos na interface web porque a especificação pede apenas a listagem de Planos (já entregue no código base) e o foco da entrega é o módulo de Beneficiários.
+No frontend (Angular 20), implementei o fluxo completo de Beneficiários (listagem paginada, busca por nome, filtros por situação e plano, cadastro, edição e exclusão com confirmação), separei a navegação em rotas (`/` e `/planos`) e criei componentes reutilizáveis em `src/app/ui/`.
 
 ---
 
@@ -14,148 +12,128 @@ Não implementei CRUD de Planos na interface web porque a especificação pede a
 
 ### 2.1 Defeitos que encontrei no código base
 
-**1. `POST /beneficiarios` aceitava a entidade de domínio direto no `[FromBody]`**
-- **Onde:** `base/backend-dotnet/src/Desafio.Api/Controllers/BeneficiariosController.cs` e `Dominio/Beneficiario.cs`
-- **O que estava errado:** o endpoint recebia `Beneficiario` direto do JSON, permitindo que o cliente enviasse `id`, `status` (ex.: `"INATIVO"`) e `data_cadastro`, contrariando a SPEC §2.3.
-- **Como percebi:** leitura da SPEC §2.3 comparada ao código de `PlanosController`.
-- **Como corrigi:** criei o contrato `BeneficiarioRequest` em `Api/Contratos/BeneficiarioContratos.cs` (apenas `nome_completo`, `cpf`, `data_nascimento`, `plano_id`), fechei as propriedades do domínio com `private set` e passei a definição de `Id`, `Status = ATIVO` e `DataCadastro = DateTime.UtcNow` para o construtor de `Beneficiario`.
-- **O que quebraria em produção:** clientes maliciosos ou bugados conseguiriam forjar IDs, criar beneficiários já inativos ou adulterar datas de auditoria.
+#### 1. `POST /beneficiarios` aceitava a entidade de domínio direto no corpo da requisição
+- Onde: `base/backend-dotnet/src/Desafio.Api/Controllers/BeneficiariosController.cs` e `Dominio/Beneficiario.cs`
+- O que estava errado: o endpoint recebia a entidade `Beneficiario` direto do JSON, permitindo que o cliente enviasse `id`, `status` e `data_cadastro`, contrariando a seção 2.3 da SPEC.
+- Como percebi: leitura da SPEC comparada ao código de `PlanosController`.
+- Como corrigi: criei o contrato `BeneficiarioRequest` aceitando apenas os quatro campos permitidos, fechei os setters no domínio e passei a definição de `Id`, `Status` e `DataCadastro` para o construtor da entidade.
+- O que quebraria em produção: clientes conseguiriam forjar IDs, criar beneficiários já inativos ou adulterar datas de cadastro.
 
-**2. Ausência de índice único no CPF (race condition) e erro 400 em texto puro**
-- **Onde:** `Infraestrutura/AppDbContext.cs`, `Controllers/BeneficiariosController.cs` e `Aplicacao/BeneficiarioServico.cs`
-- **O que estava errado:** um comentário no controller afirmava existir índice único de CPF no banco, mas `\d "Beneficiarios"` mostrou que o índice não existia. Além disso, o check prévio devolvia `BadRequest("texto")` em vez de `409` com `ErroResponse`.
-- **Como percebi:** inspeção direta do schema no PostgreSQL via `psql` + leitura da SPEC §4.1.
-- **Como corrigi:** adicionei `HasIndex(b => b.Cpf).IsUnique()` no `AppDbContext`, gerei a migration `CpfUnico`, movi a checagem para `BeneficiarioServico.GarantirCpfUnicoAsync` (com `IgnoreQueryFilters()`) e tratei o erro `23505` do Postgres no `SalvarAsync` convertendo em `ConflitoException` (`409`) com detalhe `("cpf", "duplicado")`.
-- **O que quebraria em produção:** duas requisições simultâneas com o mesmo CPF passariam pelo check em memória e gravariam dois beneficiários duplicados no banco.
+#### 2. Ausência de índice único no CPF e erro 400 em texto puro
+- Onde: `Infraestrutura/AppDbContext.cs`, `Controllers/BeneficiariosController.cs` e `Aplicacao/BeneficiarioServico.cs`
+- O que estava errado: um comentário no controller afirmava existir índice único de CPF no banco, mas ao consultar o banco dava para ver que o índice não existia. Além disso, o check prévio devolvia 400 em texto puro em vez de 409 no formato padrão de erro.
+- Como percebi: inspeção direta do schema no PostgreSQL via `psql` e leitura da seção 4.1 da SPEC.
+- Como corrigi: adicionei o índice único para o CPF no `AppDbContext`, gerei a migration `CpfUnico`, movi a checagem para `BeneficiarioServico` e passei a converter a violação de unicidade do Postgres em `ConflitoException`.
+- O que quebraria em produção: duas requisições simultâneas com o mesmo CPF gravariam registros duplicados no banco.
 
-**3. Validação incompleta de CPF**
-- **Onde:** `Dominio/Beneficiario.cs`
-- **O que estava errado:** o código validava apenas o formato de 11 dígitos, aceitando sequências repetidas (`11111111111`) e dígitos verificadores inválidos.
-- **Como percebi:** leitura da SPEC §4.1 comparada à implementação de `Beneficiario.cs`.
-- **Como corrigi:** implementei `CpfValido` no domínio rejeitando sequências de dígitos repetidos e validando os dois dígitos verificadores (módulo 11), coberto por `[Theory]` nos testes.
-- **O que quebraria em produção:** cadastros com CPFs fictícios/inválidos entrariam na base, comprometendo faturamento e envio à ANS.
+#### 3. Validação incompleta de CPF
+- Onde: `Dominio/Beneficiario.cs`
+- O que estava errado: o código checava apenas se o CPF tinha 11 caracteres, aceitando dígitos repetidos (`11111111111`) e dígitos verificadores inválidos.
+- Como percebi: leitura da seção 4.1 da SPEC comparada ao código original.
+- Como corrigi: implementei a validação completa no domínio exigindo 11 dígitos numéricos, rejeitando sequências repetidas e conferindo os dois dígitos verificadores.
+- O que quebraria em produção: cadastros com CPFs inválidos entrariam na base.
 
-**4. Violação de FK em `plano_id` inexistente retornando 500**
-- **Onde:** `Aplicacao/BeneficiarioServico.cs`
-- **O que estava errado:** ao tentar criar um beneficiário com `plano_id` inexistente (ou excluído), a requisição chegava até o `SaveChangesAsync`, disparava `DbUpdateException` de FK e caía no middleware como `500 ErroInterno`.
-- **Como percebi:** teste vermelho `Criar_com_plano_inexistente_deve_devolver_422` + logs da API.
-- **Como corrigi:** criei `GarantirPlanoExistenteAsync` no `BeneficiarioServico` consultando `db.Planos.AnyAsync(...)` (que já respeita o query filter de exclusão lógica de `Plano`) e lançando `NaoProcessavelException` (`422`) com detalhe `("plano_id", "inexistente")`.
-- **O que quebraria em produção:** erros de entrada do cliente apareceriam como falhas internas (500) nos alertas e métricas de saúde da API.
+#### 4. `plano_id` inexistente retornando 500
+- Onde: `Aplicacao/BeneficiarioServico.cs`
+- O que estava errado: ao tentar criar um beneficiário com um plano inexistente ou excluído, o erro só acontecia no banco e voltava como 500.
+- Como percebi: teste vermelho `Criar_com_plano_inexistente_deve_devolver_422` e logs da API.
+- Como corrigi: passei a verificar antes se o plano existe no `BeneficiarioServico`, lançando `NaoProcessavelException`.
+- O que quebraria em produção: erros de entrada do cliente apareceriam como falhas internas (500) nos logs e alertas.
 
-**5. Bug N+1 e acesso direto ao `AppDbContext` em `GET /beneficiarios`**
-- **Onde:** `Controllers/BeneficiariosController.cs`
-- **O que estava errado:** o controller injetava `AppDbContext` diretamente, devolvia a lista crua sem envelope paginado e fazia um `foreach` chamando `FindAsync` para cada item (N+1 queries), apesar de um comentário afirmar o contrário.
-- **Como percebi:** leitura do controller + SPEC §3 (tempo constante em relação ao número de registros).
-- **Como corrigi:** removi `AppDbContext` do controller e movi a listagem para `BeneficiarioServico.ListarAsync` com `AsNoTracking()`, filtros combináveis e exatamente 2 queries fixas (`CountAsync` + `OrderBy/ThenBy/Skip/Take`).
-- **O que quebraria em produção:** degradação severa de latência e saturação de conexões do banco conforme a tabela crescesse.
-
-**6. Falta de exclusão lógica em `Beneficiarios`**
-- **Onde:** `Dominio/Beneficiario.cs` e `Infraestrutura/AppDbContext.cs`
-- **O que estava errado:** a entidade não possuía `ExcluidoEm` nem filtro global de consulta.
-- **Como percebi:** comparação com `Plano` + SPEC §2.3.
-- **Como corrigi:** adicionei `ExcluidoEm`, método `Excluir()`, migration `ExclusaoLogicaBeneficiario` e `HasQueryFilter(b => b.ExcluidoEm == null)` no `AppDbContext`, mantendo a unicidade do CPF via `IgnoreQueryFilters()` + índice único.
-- **O que quebraria em produção:** exclusão física perderia histórico e permitiria reutilização indevida de CPF.
-
-**7. Vazamento de subscription no frontend de Planos**
-- **Onde:** `base/frontend-angular/src/app/planos/planos-lista.ts`
-- **O que estava errado:** o `subscribe()` em `PlanosLista` não era cancelado na destruição do componente.
-- **Como percebi:** revisão do componente ao introduzir roteamento no Angular.
-- **Como corrigi:** adicionei `takeUntilDestroyed(this.destroyRef)` seguindo o mesmo padrão aplicado em `BeneficiariosLista`.
-- **O que quebraria em produção:** vazamento de memória e atualizações de estado em componentes já destruídos ao navegar entre rotas.
+#### 5. Bug N+1 e acesso direto ao banco em `GET /beneficiarios`
+- Onde: `Controllers/BeneficiariosController.cs`
+- O que estava errado: o controller injetava `AppDbContext` diretamente, devolvia a lista crua sem paginação e fazia um laço buscando o plano para cada beneficiário (N+1 queries).
+- Como percebi: leitura do controller comparada à seção 3 da SPEC.
+- Como corrigi: removi o `AppDbContext` do controller e movi a listagem para `BeneficiarioServico.ListarAsync`, fazendo sempre duas consultas fixas (total filtrado e página).
+- O que quebraria em produção: latência alta e sobrecarga de conexões no banco conforme a tabela crescesse.
 
 ---
 
 ### 2.2 Pontos em que a especificação não definiu o comportamento
 
-**1. Ordenação padrão de `GET /beneficiarios`**
-- **O que a spec não define:** qual campo ordena a listagem (pede apenas estabilidade na paginação).
-- **O que decidi:** ordenar por `NomeCompleto` ascendente com desempate determinístico por `Id` (`OrderBy(b => b.NomeCompleto).ThenBy(b => b.Id)`).
-- **Por quê:** segue a ordenação alfabética já usada em `PlanoServico.ListarAsync` e o desempate por `Id` garante que nomes iguais nunca oscilem entre páginas.
-- **O que consideraria diferente:** ordenar por `DataCadastro` descendente caso o fluxo principal do operador fosse sempre revisar os cadastros mais recentes primeiro.
+#### 1. Ordenação padrão de `GET /beneficiarios`
+- O que a spec não define: qual campo ordena a listagem (pede apenas estabilidade na paginação).
+- O que decidi: ordenar por nome completo em ordem alfabética, com desempate pelo ID.
+- Por quê: segue a ordenação já usada em Planos e garante que nomes iguais não oscilem entre páginas.
+- O que consideraria diferente: ordenar por data de cadastro decrescente se o foco fosse sempre ver os cadastros mais recentes primeiro.
 
-**2. Reativação + alteração de dados no mesmo `PUT /beneficiarios/{id}`**
-- **O que a spec não define:** se ao reativar um beneficiário `INATIVO` (`status: "ATIVO"`), é permitido atualizar dados cadastrais na mesma requisição ou apenas em um segundo `PUT`.
-- **O que decidi:** permitir atualizar os dados no mesmo `PUT` em que o `status` passa para `ATIVO`, bloqueando com `409` apenas quando o registro permanece `INATIVO` com alteração cadastral.
-- **Por quê:** trata-se de um `PUT` completo do recurso e mantém compatibilidade direta com o caso de reativação.
-- **O que consideraria diferente:** exigir duas chamadas separadas (primeiro reativar, depois editar) se houvesse exigência de auditoria separando a transição de estado da alteração cadastral.
+#### 2. Reativação junto com alteração de dados no mesmo `PUT /beneficiarios/{id}`
+- O que a spec não define: se ao reativar um beneficiário inativo é permitido atualizar os dados na mesma requisição ou só em um segundo `PUT`.
+- O que decidi: permitir atualizar os dados no mesmo `PUT` que muda o status para `ATIVO`, bloqueando com 409 apenas quando continua `INATIVO` com alteração cadastral.
+- Por quê: o `PUT` representa a atualização completa do recurso e simplifica o fluxo de reativação.
+- O que consideraria diferente: exigir duas chamadas separadas (reativar primeiro, editar depois) se houvesse exigência de separar esses eventos em auditoria.
 
-**3. Filtro opcional `?busca=` em `GET /beneficiarios`**
-- **O que a spec não define:** busca textual por nome na listagem.
-- **O que decidi:** adicionar o parâmetro opcional `busca` usando `EF.Functions.ILike(b.NomeCompleto, $"%{termo}%")`, combinável com `status` e `plano_id`.
-- **Por quê:** melhora significativamente o uso da interface web sem quebrar nenhum contrato existente (quando ausente, o comportamento é idêntico à SPEC).
+#### 3. Filtro opcional `busca` em `GET /beneficiarios`
+- O que a spec não define: busca textual por nome na listagem.
+- O que decidi: adicionar o parâmetro opcional `busca` filtrando por trecho do nome completo, combinável com `status` e `plano_id`.
+- Por quê: facilita o uso da interface web sem alterar o contrato quando o parâmetro não é enviado.
 
 ---
 
 ### 2.3 Inconsistências que percebi
 
-**1. Tamanho padrão de página em `GET /beneficiarios` (SPEC §3 × teste público)**
-- **A spec diz:** *"tamanho: inteiro entre 1 e 100. Quando ausente, 10."*
-- **O teste esperava:** `Listar_sem_informar_tamanho_deve_devolver_20_itens_por_pagina` esperava `20`.
-- **Segui:** a SPEC (`10`). Ajustei o teste para `Listar_sem_informar_tamanho_deve_devolver_10_itens_por_pagina` com comentário explicando o motivo.
-- **Por quê:** a SPEC é o contrato explícito e define `10` na tabela da seção 3 e no exemplo de envelope JSON.
+#### 1. Tamanho padrão de página em `GET /beneficiarios` (SPEC seção 3 vs teste público)
+- A spec diz: tamanho entre 1 e 100, com padrão 10 quando ausente.
+- O teste esperava: `Listar_sem_informar_tamanho_deve_devolver_20_itens_por_pagina` esperava 20.
+- Segui: a SPEC (10) e ajustei o teste com comentário explicando o motivo.
+- Por quê: a SPEC é o contrato explícito e define 10 tanto na tabela quanto no exemplo de resposta.
 
-**2. `PUT /beneficiarios/{id}` em registro `INATIVO` (SPEC §2.3 × teste público)**
-- **A spec diz:** *"Beneficiário com status INATIVO é um registro congelado: seus dados cadastrais não podem ser alterados, e uma tentativa de alteração responde 409."*
-- **O teste esperava:** `Atualizar_dados_de_beneficiario_inativo_deve_devolver_200` alterava o nome mantendo `Status = "INATIVO"` e esperava `200`.
-- **Segui:** a SPEC (`409`). Ajustei o teste para esperar `409` (`Atualizar_dados_de_beneficiario_inativo_deve_devolver_409`) e adicionei teste separado de reativação (`200`).
-- **Por quê:** a regra de congelamento é descrita de forma explícita na SPEC §2.3 e o próprio enunciado alerta que nem todo teste público está em sincronia com a especificação.
+#### 2. `PUT /beneficiarios/{id}` em registro `INATIVO` (SPEC seção 2.3 vs teste público)
+- A spec diz: beneficiário `INATIVO` é congelado e tentativas de alteração cadastral respondem 409.
+- O teste esperava: `Atualizar_dados_de_beneficiario_inativo_deve_devolver_200` alterava o nome mantendo `INATIVO` e esperava 200.
+- Segui: a SPEC (409), ajustei o teste para esperar 409 e adicionei um teste separado para reativação (200).
+- Por quê: a regra está explícita na SPEC e o próprio enunciado alerta que nem todo teste público está sincronizado com ela.
 
 ---
 
 ### 2.4 Decisões técnicas
 
-- **Backend fiel ao padrão de `Planos`:** mantive a arquitetura enxuta existente (domínio rico + serviço com `AppDbContext` direto + contratos em `record`) sem introduzir MediatR, Repository genérico ou FluentValidation, evitando complexidade desnecessária.
-- **Log estruturado de requisições:** adicionei log estruturado no `finally` de `TratamentoDeErroMiddleware` com `Stopwatch` registrando método, rota, status e duração sem interpolação de string (SPEC §7).
-- **Frontend com Angular 20 + Signals + Tailwind v4 + Compound Components:** construí primitivos reutilizáveis em `src/app/ui/` (`menu`, `select`, `tabela`, `button`, `input`, `paginacao`, `toast`, `icon`) usando DI hierárquica (`MenuEstado`, `SelectEstado`), diretivas de atributo (evitando quebra de parser HTML em `<table>` e wrappers extras no trigger) e `ControlValueAccessor` (para `Select` e `InputMascara` integrarem com Reactive Forms mantendo CPF sem máscara e data ISO `YYYY-MM-DD` no modelo).
-- **Ferramenta de demo em memória (`SimuladorApi` + `HttpInterceptorFn`):** adicionei um menu discreto na engrenagem da navbar (100% em memória, sem `localStorage`/cookie) permitindo simular latência, erro `503` e popular 15 beneficiários de forma idempotente (CPFs determinísticos válidos), mantendo o banco inicial zerado conforme exigido pelo `./verificar.sh`.
-
-### 2.5 O que ficou de fora
-
-- **CRUD de Planos no frontend:** a API já expõe todos os endpoints de Planos, mas a SPEC pede apenas a listagem na interface web; priorizei robustez, UX e testes no módulo de Beneficiários.
-- **Testes automatizados E2E no frontend (Playwright/Karma):** priorizei a suíte de integração completa da API (38 testes) e testes manuais de todos os fluxos de erro e borda no navegador.
+- Backend no padrão de Planos: mantive a arquitetura simples existente (domínio, serviço com `AppDbContext` e contratos em `record`) sem introduzir abstrações extras.
+- Log estruturado de requisições: adicionei log estruturado no `TratamentoDeErroMiddleware` registrando método, rota, status e duração sem interpolação de string.
+- Frontend com Angular 20, Signals e Tailwind v4: organizei a interface em rotas e criei componentes reutilizáveis em `src/app/ui/` (menu, select, tabela, botão, input com máscara, paginação e toast), mantendo CPF sem máscara e data em formato ISO ao enviar para a API.
+- Simulador em memória para testes manuais: adicionei um menu na engrenagem da barra superior (somente em memória) para simular latência, erro 503 e popular 15 beneficiários de teste, mantendo o banco inicial zerado.
 
 ---
 
 ## 3. Uso de IA
 
-> **Nota para o Gabriel:** revise e personalize os itens 3.1 a 3.4 com suas palavras reais antes de abrir o PR (principalmente os 3 prompts reais que você usou e o item 3.4 com honestidade total).
-
-**Nível de uso:** intenso (como tutora técnica e aceleradora de implementação, já que eu não tinha experiência prévia com C#/.NET nem Angular — minha base é TypeScript, React, Node e PostgreSQL).
+Nível de uso: intenso (como tutora técnica e aceleradora de implementação, já que minha base principal é TypeScript, React, Node e PostgreSQL, e este foi meu primeiro contato prático com C#/.NET e Angular).
 
 ### 3.1 Ferramentas
-- **T3 Code + Gemini 4 Neon:** usado como par de programação guiado — explicando conceitos de .NET/Angular com paralelos em Node/React, revisando minhas implementações, escrevendo trechos repetitivos/UI e auditando o código contra a SPEC.
+- T3 Code + Gemini 4 Neon: usado como par de programação guiado para explicar conceitos de .NET e Angular fazendo paralelos com Node/React, revisar minhas implementações, agilizar a UI e auditar o código contra a SPEC.
 
 ### 3.2 Os 3 prompts que mais influenciaram o resultado
 
-**Prompt 1** *(substitua pelo seu prompt real sobre o método de estudo / revisão guiada)*
+#### Prompt 1
+```text
+Minha base principal é Node/TypeScript e estou entrando nessa API em .NET agora. Me explica o papel do Program.cs, como ele liga as rotas, middlewares, injeção de serviços nos controllers e a inicialização do DB, fazendo paralelo com Express.
 ```
-(cole aqui o prompt em que você pediu para não entregar os defeitos de bandeja e fazer pontes com React/Node)
-```
-- **O que aceitei:** o método de investigar os defeitos lendo SPEC, código e `psql` antes de corrigir, e manter o padrão exato do módulo `Planos`.
-- **O que descartei e por quê:** abstrações extras como MediatR/Repository para não desviar da arquitetura do projeto.
+- O que aceitei: o entendimento do ciclo de vida no `Program.cs` (registro de serviços, ordem do pipeline com middleware de erro e inicialização do banco) para seguir o padrão de Planos.
+- O que descartei e por quê: adicionar abstrações extras (MediatR, Repository genérico, FluentValidation) fora do padrão do código base.
 
-**Prompt 2** *(substitua pelo seu prompt real trazendo o padrão de Compound Components do React para o Angular)*
+#### Prompt 2
+```text
+Começando pelo front, queria trazer pro Angular o padrão de Compound Components que costumo usar no React (quebrar um componente em sub-partes pra montar na hora de chamar). Como faço isso do jeito certo no Angular pra menu de contexto, select e tabela?
 ```
-(cole aqui o prompt em que você pediu para trazer o padrão de componentes modulares — context menu, select, trigger, tabela — para o Angular)
-```
-- **O que aceitei:** tradução do padrão para DI hierárquica (`MenuEstado`), diretivas (`[appMenuTrigger]`, `tbody[appTabelaCorpo]`) e `ControlValueAccessor`.
-- **O que descartei e por quê:** calendário visual completo no date picker (substituí por input com máscara `DD/MM/AAAA` + validação real de calendário para evitar bugs de fuso horário e UX ruim para data de nascimento).
+- O que aceitei: a tradução do padrão usando estado compartilhado entre pai e filho, diretivas de atributo e integração com formulários reativos.
+- O que descartei e por quê: calendário visual completo no campo de data (substituí por input com máscara `DD/MM/AAAA` para evitar problemas de fuso horário e facilitar a digitação).
 
-**Prompt 3** *(substitua pelo seu prompt real de auditoria final contra a SPEC)*
+#### Prompt 3
+```text
+A SPEC diz que beneficiário INATIVO fica congelado e qualquer alteração cadastral tem que responder 409, mas o teste público espera 200 mantendo INATIVO. Como eu estruturo o Atualizar na entidade pra seguir a SPEC e ainda deixar reativar?
 ```
-(cole aqui o prompt em que você pediu para revisar a codebase de cabo a rabo contra a SPEC e apontar pegadinhas)
-```
-- **O que aceitei:** correção do payload do simulador de erro (`mensagem`), tratamento do estado vazio × erro na tabela, adição de `DetalheErro` no `catch` de corrida de CPF e os testes extras espelhando `PlanosTests`.
-- **O que descartei e por quê:** testes excessivos de borda que seriam overkill frente ao escopo de `PlanosTests`, e seed automático no banco (que quebraria as asserções de total do `./verificar.sh`).
+- O que aceitei: seguir a SPEC (409 quando permanece inativo com alteração cadastral), permitir reativação no mesmo `PUT` e ajustar o teste público.
+- O que descartei e por quê: exigir dois `PUT`s separados (um só para reativar e outro para editar os dados).
 
 ### 3.3 O que fiz sem IA
-- Análise das divergências entre SPEC e testes públicos e a decisão de seguir a SPEC como fonte de verdade.
-- Diagnóstico inicial do schema no PostgreSQL (`psql`) comparando `Planos` × `Beneficiarios` (falta de índice único de CPF e coluna `ExcluidoEm`).
-- Direcionamento de arquitetura e UX do frontend (decisão de rotas, padrão Compound Components, máscaras de CPF/data sem impactar contrato da API, remoção de cards aninhados e ferramenta de simulação de rede/seed idempotente).
-- Validação manual dos fluxos no navegador e execução/verificação de toda a stack Docker.
+- Análise das divergências entre a SPEC e os testes públicos e a decisão de seguir a SPEC.
+- Diagnóstico inicial do schema no PostgreSQL via `psql` comparando `Planos` e `Beneficiarios`.
+- Direcionamento de estrutura e UX do frontend (rotas, componentes compostos, máscaras de CPF e data, simulador de rede).
+- Validação manual dos fluxos no navegador e verificação da stack Docker.
 
 ### 3.4 O que ainda não domino
-> *(Preencha com sinceridade o que você ainda não explicaria 100% de cabeça — por exemplo: detalhes internos de configuração do EF Core / migrations geradas automaticamente pelo `dotnet ef`, ou nuances de ciclo de vida de `ControlValueAccessor` / `RxJS` avançado.)*
+- APIs específicas de Angular e RxJS: a interface `ControlValueAccessor` para conectar inputs customizados aos formulários reativos e operadores mais avançados de RxJS além do básico de requisições HTTP.
+- Detalhes internos do EF Core e migrations: ajustar manualmente o snapshot gerado pelas migrations ou mapeamentos mais avançados do EF Core sem consultar a documentação.
 
 ---
 
@@ -164,14 +142,53 @@ Não implementei CRUD de Planos na interface web porque a especificação pede a
 ### 4.1 Concorrência
 **O que acontece se duas requisições simultâneas tentarem criar beneficiários com o mesmo CPF? Onde exatamente, na sua implementação, a unicidade é garantida?**
 
-No `BeneficiarioServico.CriarAsync` (`base/backend-dotnet/src/Desafio.Api/Aplicacao/BeneficiarioServico.cs`), existe primeiro uma verificação prévia em `GarantirCpfUnicoAsync` usando `IgnoreQueryFilters()` (para considerar também registros excluídos logicamente). Porém, quando duas requisições chegam ao mesmo tempo, ambas podem passar por essa consulta antes de qualquer uma gravar. A garantia real de unicidade está no banco de dados: o índice único `IX_Beneficiarios_Cpf` definido em `AppDbContext.cs` (`entidade.HasIndex(b => b.Cpf).IsUnique()`) e aplicado pela migration `20261120221633_CpfUnico.cs`. O PostgreSQL permite apenas o primeiro `INSERT` e rejeita o segundo com o código SQL `23505` (violação de unicidade). No `BeneficiarioServico.SalvarAsync`, capturamos `DbUpdateException` filtrando `PostgresException.SqlState == "23505"` e convertemos em `ConflitoException` (`409` com detalhe `("cpf", "duplicado")`). Esse cenário está coberto pelo teste `Criar_com_mesmo_cpf_simultaneamente_deve_criar_apenas_um` com `Task.WhenAll`, que garante exatamente um `201` e um `409`.
+No `BeneficiarioServico.CriarAsync` (`base/backend-dotnet/src/Desafio.Api/Aplicacao/BeneficiarioServico.cs`), fazemos uma consulta prévia no banco para ver se o CPF já existe (incluindo beneficiários excluídos). Só que, se duas requisições chegarem juntas, as duas podem passar por essa consulta antes de qualquer uma salvar. Por isso, quem garante a unicidade de verdade é o próprio banco de dados, através do índice único no campo `Cpf` configurado em `AppDbContext.cs` e criado na migration `20261120221633_CpfUnico.cs`. O PostgreSQL deixa só a primeira gravação passar e barra a segunda por duplicidade. No `BeneficiarioServico.SalvarAsync`, capturamos esse erro do banco e devolvemos `409 Conflict` via `ConflitoException`. Esse cenário está validado no teste `Criar_com_mesmo_cpf_simultaneamente_deve_criar_apenas_um`, que dispara duas requisições juntas e confirma um `201` e um `409`.
 
 ### 4.2 Um defeito que você corrigiu
 **Escolha um dos defeitos que encontrou no código base e explique: por que o código original estava errado, e em que situação real ele quebraria em produção?**
 
-No `BeneficiariosController.cs` original, o endpoint `GET /beneficiarios` injetava `AppDbContext` diretamente e, após buscar os beneficiários, fazia um `foreach` chamando `FindAsync` para cada registro, além de não paginar nem devolver o envelope esperado. Isso criava um problema clássico de **N+1 queries**: para listar 100 beneficiários, a API disparava 101 consultas ao PostgreSQL (violando a SPEC §3, que exige tempo constante em relação ao número de registros). Em produção, conforme a base crescesse, uma tela de listagem simples multiplicaria a carga de conexões e latência no banco, podendo degradar toda a API sob uso concorrente. Corrigi removendo `AppDbContext` do controller e movendo a consulta para `BeneficiarioServico.ListarAsync` com `AsNoTracking()`, filtros combináveis (`status`, `plano_id`, `busca`) e exatamente duas queries fixas: `CountAsync` para o total filtrado e `OrderBy(b => b.NomeCompleto).ThenBy(b => b.Id).Skip(...).Take(...)` para a página.
+No `BeneficiariosController.cs` original, o `GET /beneficiarios` acessava o `AppDbContext` diretamente e, depois de buscar a lista de beneficiários, percorria cada item fazendo uma nova consulta ao banco para carregar o plano, além de não paginar nem devolver o envelope esperado. Isso causava o problema de N+1 queries: para listar 100 beneficiários, a API fazia 101 idas ao banco, quebrando a regra da seção 3 da SPEC. Em produção, conforme o cadastro crescesse, uma tela simples de listagem deixaria o banco lento e sobrecarregado. Corrigi tirando o acesso ao banco do controller e levando a listagem para `BeneficiarioServico.ListarAsync`, que agora aplica os filtros e faz sempre apenas duas consultas fixas: uma para contar o total e outra para buscar só os itens da página atual.
 
 ### 4.3 O trecho mais complexo
 **Escolha o trecho mais complexo que a IA gerou para você, ou o trecho mais complexo do projeto se você não usou IA, e explique linha a linha o que ele faz.**
 
-> **Nota para o Gabriel:** escolha 1 trecho que você domina 100% (sugestão: `Select` + `SelectEstado` em `base/frontend-angular/src/app/ui/select/select.ts`, ou `InputMascara` com `ControlValueAccessor` em `ui/input/input.ts`, ou `Beneficiario.Atualizar` em `Dominio/Beneficiario.cs`). Me avisa qual você quer explicar que a gente revisa linha a linha junto pra você escrever com suas próprias palavras!
+Escolhi o método `Atualizar` em `base/backend-dotnet/src/Desafio.Api/Dominio/Beneficiario.cs` (linhas 60 a 94), porque concentra a regra de congelamento do beneficiário inativo junto com a validação completa do `PUT`:
+
+```csharp
+public void Atualizar(
+    string? nomeCompleto,
+    DateOnly? dataNascimento,
+    Guid? planoId,
+    StatusBeneficiario? status)
+{
+    var detalhes = new List<DetalheErro>();
+
+    if (status is null)
+    {
+        detalhes.Add(new DetalheErro("status", "obrigatorio"));
+    }
+    else if (!Enum.IsDefined(status.Value))
+    {
+        detalhes.Add(new DetalheErro("status", "invalido"));
+    }
+
+    if (Status == StatusBeneficiario.INATIVO && status == StatusBeneficiario.INATIVO)
+    {
+        var nomeNormalizado = nomeCompleto?.Trim() ?? string.Empty;
+        var dadosAlterados =
+            nomeNormalizado != NomeCompleto ||
+            dataNascimento != DataNascimento ||
+            planoId != PlanoId;
+
+        if (dadosAlterados)
+        {
+            throw new ConflitoException("Beneficiário inativo não pode ter dados cadastrais alterados");
+        }
+    }
+
+    DefinirDados(nomeCompleto, dataNascimento, planoId, detalhes);
+    Status = status!.Value;
+}
+```
+
+Na linha 66, ele cria a lista `detalhes` para acumular todos os erros de validação e devolver tudo de uma vez. Nas linhas 68 a 75, valida se `status` veio nulo ou fora dos valores válidos do enum. Nas linhas 78 a 90, aplica a regra do registro congelado: só entra no bloco se o beneficiário já está inativo e o payload mantém inativo. Ali ele remove espaços extras do nome e compara nome, data de nascimento e plano com os valores atuais; se qualquer um mudou, lança `ConflitoException` (409). Se o payload estiver reativando o beneficiário, esse bloco não roda e a atualização segue. Na linha 92, `DefinirDados` valida os demais campos, soma eventuais erros na mesma lista e, se houver qualquer erro, lança `ValidacaoException` (400) antes de alterar o objeto. Só na linha 93, depois de passar pelas validações, o `Status` é atualizado.
