@@ -23,7 +23,7 @@ builder.Services.AddScoped<BeneficiarioServico>();
 builder.Services.AddCors(opcoes => opcoes.AddPolicy(
     PoliticaDaWeb,
     politica => politica
-        .WithOrigins("http://localhost:4200")
+        .WithOrigins("http://localhost:3333")
         .AllowAnyHeader()
         .AllowAnyMethod()));
 
